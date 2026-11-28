@@ -10,7 +10,6 @@ function loadIndexWithConfig(values: {[key: string]: unknown}) {
             }
             return values[key];
         },
-        util: {setModuleDefaults: jest.fn()},
     };
     let index: typeof import('./index') | undefined;
     jest.isolateModules(() => {

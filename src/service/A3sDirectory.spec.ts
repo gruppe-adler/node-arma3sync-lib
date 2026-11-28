@@ -7,13 +7,7 @@ import {A3sEventsDto} from '../model/A3sEventsDto';
 import {A3sServerInfoDto} from '../model/A3sServerInfoDto';
 import {A3sChangelogsDto} from '../model/A3sChangelogsDto';
 import {A3sAutoconfigDto} from '../dto/A3sAutoconfigDto';
-import {util} from 'config';
 import {SyncTreeBranch} from '../model/SyncTreeBranch';
-
-util.setModuleDefaults("arma3sync-lib", {
-    repoPath: '/var/lib/repo',
-    publicURL: 'http://foo'
-});
 
 const a3sExamplesDir = __dirname + '/../../resources/test/repo/.a3s';
 const testSyncJsonFile = __dirname + '/../../resources/test/sync-deserialized.json';
