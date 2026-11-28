@@ -226,9 +226,9 @@ describe(fileDiff.name, () => {
 
             ],
             (result: FileDiffResult) => {
-                expect(result.changedFiles).toHaveLength(1);
-                expect(result.newFiles).toHaveLength(2);
-                expect(result.deletedFiles).toHaveLength(1);
+                expect(result.changedFiles).toEqual(['/@ace/x.file']);
+                expect(result.newFiles).toEqual(['/@ace/a.file', '/@ace/b.file']);
+                expect(result.deletedFiles).toEqual(['/@ace/x.file']);
             },
             done, fileDiff);
     });

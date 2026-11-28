@@ -1,8 +1,8 @@
-import {promisify} from 'util';
 import {Path} from '../../util/aliases';
-import {Dirent, readdir, stat, unlink} from 'fs';
+import {stat, unlink} from 'fs/promises';
 import {cpus} from 'os';
 import {createLimiter, Limiter} from '../../util/limit';
+import {escapesRepository, listDirectory} from '../../util/fs';
 
 function sum(numbers: number[]): number {
     return numbers.reduce((a, b) => a + b, 0)
@@ -85,13 +85,12 @@ export class ZSyncGenerationService {
         return this.writeSingle(`${relativePath}/${filename}`);
     }
 
-    private getMtimeMs(relativePath: Path, filename: string): Promise<number> {
-        return promisify(stat)(`${this.repoPath}${relativePath}/${filename}`)
-            .then(stat => stat.mtimeMs);
+    private stat(relativePath: Path, filename: string) {
+        return stat(`${this.repoPath}${relativePath}/${filename}`);
     }
 
     private async deleteZsync(relativePath: Path, filename: string): Promise<void> {
-        return promisify(unlink)(`${this.repoPath}${relativePath}/${filename}`);
+        return unlink(`${this.repoPath}${relativePath}/${filename}`);
     }
 
     /**
@@ -102,10 +101,9 @@ export class ZSyncGenerationService {
         if (!this.repoPath || this.repoPath === '/') {
             throw new Error('repo path is filesystem root. this should not be.');
         }
-        const absolutePath = this.repoPath + path;
-        const entries = await promisify(readdir)(absolutePath, {withFileTypes: true});
-        const zsyncs: string[] = entries.filter(dirent => dirent.isFile() && dirent.name.endsWith('.zsync')).map(dirent => dirent.name);
-        const subdirs: string[] = entries.filter(dirent => dirent.isDirectory() && dirent.name !== '.' && dirent.name !== '..').map(dirent => dirent.name);
+        const entries = await listDirectory(this.repoPath + path);
+        const zsyncs: string[] = entries.filter(entry => entry.kind === 'file' && entry.name.endsWith('.zsync')).map(entry => entry.name);
+        const subdirs: string[] = entries.filter(entry => entry.kind === 'directory').map(entry => entry.name);
         const recursingPromises: number[] = await Promise.all(subdirs.map(subdir => {
             return this.clear(`${path}/${subdir}`);
         }));
@@ -117,39 +115,44 @@ export class ZSyncGenerationService {
     }
 
     /**
-     * update all zsyncs if they're older than the files they refer to,
-     * or create if not existent
+     * Create missing zsync files, rewrite outdated ones, delete orphaned ones. Symlinks are followed.
+     *
+     * A zsync file is rewritten if
+     *  - its file is in `changedFiles`,
+     *  - it is empty (ex. zsyncmake was interrupted), or
+     *  - its file was modified after it.
+     *
+     * Pass the files whose content changed since the last build as `changedFiles` (like ArmA3Sync does):
+     * modification times alone miss files that were replaced by an older copy (`mv` from a staging folder,
+     * `rsync -a`, unzip). A stale zsync file is harmful: a client that still has the old file sees the old
+     * SHA-1 in it, considers its copy complete and never downloads the new one.
+     *
+     * @param relativePath directory to update, relative to the repo path (ex. `/@mod`); default: the whole repo
+     * @param changedFiles paths relative to the repo path, ex. `/@mod/addons/x.pbo`
      */
-    public async update(relativePath: Path = ''): Promise<UpdateResult> {
+    public async update(relativePath: Path = '', changedFiles: ReadonlySet<Path> = new Set()): Promise<UpdateResult> {
         if (!this.repoPath || this.repoPath === '/') {
             throw new Error('repo path is filesystem root. this should not be.');
         }
 
-        return (await this.updateRecursion(relativePath)).add(await this.updateSingleDirectory(relativePath));
-    }
-
-    private async updateRecursion(relativePath: Path): Promise<UpdateResult> {
-        const absolutePath = this.repoPath + relativePath;
-        const entries: Dirent[] = await promisify(readdir)(absolutePath, {withFileTypes: true});
-        const subdirs: string[] = entries
-            .filter(dirent => dirent.isDirectory() && dirent.name !== '.' && dirent.name !== '..' && dirent.name !== '.a3s')
-            .map(dirent => dirent.name);
-        return UpdateResult.sum(await Promise.all(subdirs.map(subdir => {
-            return this.update(`${relativePath}/${subdir}`);
-        })));
-    }
-
-    private async updateSingleDirectory(relativePath: Path): Promise<UpdateResult> {
-        const absolutePath = this.repoPath + relativePath;
-        const entries: Dirent[] = await promisify(readdir)(absolutePath, {withFileTypes: true});
+        const entries = await listDirectory(this.repoPath + relativePath);
+        const subdirs = entries
+            .filter(entry => entry.kind === 'directory' && entry.name !== '.a3s')
+            .map(entry => entry.name);
         const files = entries
-            .filter(dirent => dirent.isFile())
-            .map(dirent => dirent.name);
+            .filter(entry => entry.kind === 'file')
+            .map(entry => entry.name);
 
+        const subdirResults = await Promise.all(subdirs.map(subdir => this.update(`${relativePath}/${subdir}`, changedFiles)));
+
+        return UpdateResult.sum(subdirResults).add(await this.updateSingleDirectory(relativePath, files, changedFiles));
+    }
+
+    private async updateSingleDirectory(relativePath: Path, files: string[], changedFiles: ReadonlySet<Path>): Promise<UpdateResult> {
         const zsyncs: string[] = files.filter(path => path.endsWith(zSyncFilenameExtension));
         const nonZsyncs: string[] = files.filter(path => !path.endsWith(zSyncFilenameExtension));
         let result = await Promise
-            .all(nonZsyncs.map(nonZsync => this.updateForFile(relativePath, nonZsync, zsyncs)))
+            .all(nonZsyncs.map(nonZsync => this.updateForFile(relativePath, nonZsync, zsyncs, changedFiles)))
             .then(results => UpdateResult.sum(results));
         result = result.add(await this.deleteZsyncs(relativePath, zsyncs));
 
@@ -162,25 +165,27 @@ export class ZSyncGenerationService {
         })).then(results => UpdateResult.sum(results))
     }
 
-    private async updateForFile(relativePath: Path, nonZsync: string, zsyncs: string[]): Promise<UpdateResult> {
+    private async updateForFile(relativePath: Path, nonZsync: string, zsyncs: string[], changedFiles: ReadonlySet<Path>): Promise<UpdateResult> {
         const zsyncPath = nonZsync + zSyncFilenameExtension;
-        if (consume(zsyncs, zsyncPath)) {
-            return Promise.all([
-                this.getMtimeMs(relativePath, nonZsync),
-                this.getMtimeMs(relativePath, zsyncPath),
-            ]).then(mtimeMs => {
-                if (mtimeMs[0] > mtimeMs[1]) {
-                    return this.writeRelativeSingle(relativePath, nonZsync).then(() => UpdateResult.Updated);
-                }
-                return Promise.resolve(UpdateResult.Skipped);
-            });
+        if (!consume(zsyncs, zsyncPath)) {
+            await this.writeRelativeSingle(relativePath, nonZsync);
+            return UpdateResult.Created;
         }
-        return this.writeRelativeSingle(relativePath, nonZsync).then(() => UpdateResult.Created);
-
+        if (!changedFiles.has(`${relativePath}/${nonZsync}`)) {
+            const [fileStat, zsyncStat] = await Promise.all([
+                this.stat(relativePath, nonZsync),
+                this.stat(relativePath, zsyncPath),
+            ]);
+            if (zsyncStat.size > 0 && fileStat.mtimeMs <= zsyncStat.mtimeMs) {
+                return UpdateResult.Skipped;
+            }
+        }
+        await this.writeRelativeSingle(relativePath, nonZsync);
+        return UpdateResult.Updated;
     }
 
     private static checkPath(file: Path) {
-        if (file.indexOf('..') !== -1) {
+        if (escapesRepository(file)) {
             throw new Error('dont try to escape the repository');
         }
     }

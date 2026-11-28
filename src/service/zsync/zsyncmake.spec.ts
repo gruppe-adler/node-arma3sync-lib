@@ -99,6 +99,14 @@ describe(zsyncmake.name + ' details', () => {
         expect(execFile).not.toHaveBeenCalled();
     });
 
+    it('accepts file names that contain two dots', async () => {
+        const {execFile, calls} = capturingExecFile();
+
+        await zsyncmakeWithExecFile('/@mod/addons/foo..bar.pbo', execFile);
+
+        expect(calls).toHaveLength(1);
+    });
+
     it('rejects with the output when zsyncmake fails', async () => {
         const failure = zsyncmakeWithExecFile('/file', (_file, _args, callback) => {
             callback(new Error('exit code 1'), 'some output', 'some error');

@@ -72,7 +72,8 @@ describe(RepoBuildService.name, () => {
             const updateResult = await repoBuildService.update();
             expect(updateResult.zsyncUpdateInfo).toEqual(expectedZsyncResult);
             expect(zsyncGenerationService.update.mock.calls).toHaveLength(1);
-            expect(zsyncGenerationService.update.mock.calls[0]).toHaveLength(0);
+            // new and changed files get their zsync rewritten even if their mtime looks older
+            expect(zsyncGenerationService.update.mock.calls[0]).toEqual(['', new Set(['/@cba/cba.file', '/@ace/ace.file'])]);
 
             expect(updateResult.syncUpdateInfo).toEqual(expectedSyncTree);
             expect(syncGenerationService.generateSync.mock.calls).toHaveLength(1);
@@ -90,6 +91,7 @@ describe(RepoBuildService.name, () => {
             expect(newServerInfo.numberOfConnections).toBe(3);
             expect(newServerInfo.totalFilesSize).toBe(1379);
             expect(newServerInfo.numberOfFiles).toBe(2);
+            expect(newServerInfo.repositoryContentUpdated).toBe(true);
 
             expect(updateResult.serverInfo).toEqual(newServerInfo);
 
@@ -103,7 +105,57 @@ describe(RepoBuildService.name, () => {
             expect(newChangelog.addons).toEqual(['@cba', '@ace']);
             expect(newChangelog.updatedAddons).toEqual([]);
             expect(newChangelog.deletedAddons).toEqual([]);
+            // only new mods, no changed ones: the launcher must still report an update
+            expect(newChangelog.contentUpdated).toBe(true);
 
+        });
+
+        describe('content updated flag', () => {
+            const leaf = (name: string, sha1: string) => new SyncTreeLeaf(name, '', `/${name}`, sha1, 1);
+            const tree = (...leaves: SyncTreeLeaf[]) => SyncTreeBranch.root({}, Object.fromEntries(leaves.map(l => [l.name, l])));
+
+            async function build(oldSync: SyncTreeBranch, newSync: SyncTreeBranch) {
+                const a3sDirectory = {
+                    getSync: jest.fn(() => Promise.resolve(oldSync)),
+                    setSync: jest.fn(() => Promise.resolve()),
+                    getServerInfo: jest.fn(() => Promise.resolve({...oldServerInfo, repositoryContentUpdated: true})),
+                    setServerInfo: jest.fn((_serverInfo: A3sServerInfoDto) => Promise.resolve()),
+                    getChangelogs: jest.fn(() => Promise.resolve(new Changelogs())),
+                    setChangelogs: jest.fn((_changelogs: A3sChangelogsDto) => Promise.resolve()),
+                };
+                const zsyncGenerationService = {update: jest.fn((_path: string, _changed: Set<string>) => Promise.resolve(new UpdateResult()))};
+                await new RepoBuildService(
+                    a3sDirectory as unknown as A3sDirectory,
+                    {generateSync: () => Promise.resolve(newSync)} as unknown as SyncGenerationService,
+                    zsyncGenerationService as unknown as ZSyncGenerationService,
+                    new SyncComparisonService(),
+                    publicURL,
+                    repoName,
+                ).update();
+                return {
+                    serverInfo: a3sDirectory.setServerInfo.mock.calls[0][0],
+                    changelog: a3sDirectory.setChangelogs.mock.calls[0][0].list[0],
+                    changedFiles: zsyncGenerationService.update.mock.calls[0][1],
+                };
+            }
+
+            it.each([
+                ['nothing changed', tree(leaf('a', '1')), false],
+                ['a file outside of any addon changed', tree(leaf('a', '2')), true],
+                ['a file was added', tree(leaf('a', '1'), leaf('b', '1')), true],
+                ['a file was removed', tree(), true],
+            ])('is set correctly when %s', async (_, newSync, expected) => {
+                const {serverInfo, changelog} = await build(tree(leaf('a', '1')), newSync);
+
+                expect(serverInfo.repositoryContentUpdated).toBe(expected);
+                expect(changelog.contentUpdated).toBe(expected);
+            });
+
+            it('passes only changed files to the zsync update', async () => {
+                const {changedFiles} = await build(tree(leaf('a', '1'), leaf('b', '1')), tree(leaf('a', '1'), leaf('b', '2'), leaf('c', '1')));
+
+                expect(changedFiles).toEqual(new Set(['/b', '/c']));
+            });
         });
 
         it('updates isAddon correctly when addons folder is added to mod', async () => {

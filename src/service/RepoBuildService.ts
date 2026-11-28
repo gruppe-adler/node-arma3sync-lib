@@ -41,11 +41,15 @@ export class RepoBuildService {
         const oldSync = await this.a3sDirectory.getSync();
         const newSync = await this.syncGenerationService.generateSync();
         const diff = await this.syncComparisonService.compare(oldSync, newSync);
+        const changedFiles = new Set([...diff.files.newFiles, ...diff.files.changedFiles]);
+        // like ArmA3Sync: any added, changed or removed file, whether or not it belongs to an addon
+        const contentUpdated = changedFiles.size > 0 || diff.files.deletedFiles.length > 0;
         const serverInfo = new A3SServerInfo(await this.a3sDirectory.getServerInfo())
             .newRevision()
             .setTotalFileCount(diff.counts.totalCount.b)
-            .setTotalFilesSize(diff.counts.totalSize.b);
-        const zsyncUpdateInfo = await this.zsyncGenerationService.update();
+            .setTotalFilesSize(diff.counts.totalSize.b)
+            .setRepositoryContentUpdated(contentUpdated);
+        const zsyncUpdateInfo = await this.zsyncGenerationService.update('', changedFiles);
         const changelogs = await this.a3sDirectory.getChangelogs();
 
         await Promise.all([

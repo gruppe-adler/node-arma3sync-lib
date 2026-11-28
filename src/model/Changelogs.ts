@@ -25,7 +25,8 @@ export class Changelogs implements A3sChangelogsDto {
         changelog.addons = diff.all;
         changelog.newAddons = diff.newMods;
         changelog.deletedAddons = diff.deletedMods;
-        changelog.contentUpdated = changelog.updatedAddons.length > 0;
+        // the launcher uses this to tell whether a client that is behind has anything to download
+        changelog.contentUpdated = serverInfo.repositoryContentUpdated;
 
         this.list.push(changelog);
 

@@ -22,6 +22,12 @@ export class A3SServerInfo {
         return this;
     }
 
+    public setRepositoryContentUpdated(contentUpdated: boolean): A3SServerInfo {
+        this.dto.repositoryContentUpdated = contentUpdated;
+
+        return this;
+    }
+
     public getDto(): A3sServerInfoDto {
         return this.dto;
     }
