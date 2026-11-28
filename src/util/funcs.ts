@@ -1,7 +1,3 @@
-export function TODO(): void {
-    throw new Error('not implemented');
-}
-
 export function toMap<T>(arr: T[], keyMapper: (elem: T) => string): { [key: string]: T } {
     const result: { [key: string]: T } = {};
     arr.forEach(elem => {

@@ -1,3 +1,5 @@
+import {existsSync, mkdtempSync} from 'fs';
+import {tmpdir} from 'os';
 import {readFileSync} from 'fs';
 import {A3sSyncTreeDirectoryDto, stripCircularReferences} from '../model/a3sSync';
 import {A3sDirectory} from './A3sDirectory';
@@ -180,5 +182,28 @@ describe(A3sDirectory.name, () => {
             const reReadAutoconfig = await access.getAutoconfig();
             expect(reReadAutoconfig).toEqual(getExampleAutoconfig());
         });
+    });
+});
+
+describe(A3sDirectory.name + ' (writing to a fresh directory)', () => {
+    let a3sPath: string;
+
+    beforeEach(() => {
+        a3sPath = mkdtempSync(`${tmpdir()}/arma3sync-lib-a3s-`) + '/.a3s';
+    });
+
+    it('creates the directory if it does not exist', () => {
+        expect(existsSync(a3sPath)).toBe(false);
+        new A3sDirectory(a3sPath);
+        expect(existsSync(a3sPath)).toBe(true);
+    });
+
+    it('setSync writes a sync tree that getSync reads back', async () => {
+        const sync = SyncTreeBranch.fromSyncTreeRoot(getExampleSync());
+        const directory = new A3sDirectory(a3sPath);
+
+        await directory.setSync(sync);
+
+        expect(await directory.getSync()).toEqual(sync);
     });
 });

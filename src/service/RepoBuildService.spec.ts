@@ -35,7 +35,7 @@ describe(RepoBuildService.name, () => {
             const a3sDirectory = {
                 getSync: jest.fn(() => Promise.resolve(new SyncTreeBranch('', '', false, {}, {}))),
                 setSync: jest.fn(() => Promise.resolve()),
-                getServerInfo: jest.fn(() => Promise.resolve(oldServerInfo)),
+                getServerInfo: jest.fn(() => Promise.resolve({...oldServerInfo})),
                 setServerInfo: jest.fn(() => Promise.resolve()),
                 getChangelogs: jest.fn(() => Promise.resolve(new Changelogs())),
                 setChangelogs: jest.fn(() => Promise.resolve()),
@@ -123,7 +123,7 @@ describe(RepoBuildService.name, () => {
             const a3sDirectory = {
                 getSync: jest.fn(() => Promise.resolve(initialSyncTree)),
                 setSync: jest.fn(() => Promise.resolve()),
-                getServerInfo: jest.fn(() => Promise.resolve(oldServerInfo)),
+                getServerInfo: jest.fn(() => Promise.resolve({...oldServerInfo})),
                 setServerInfo: jest.fn(() => Promise.resolve()),
                 getChangelogs: jest.fn(() => Promise.resolve(new Changelogs())),
                 setChangelogs: jest.fn(() => Promise.resolve()),
@@ -172,7 +172,7 @@ describe(RepoBuildService.name, () => {
             const a3sDirectory = {
                 getSync: jest.fn(() => Promise.resolve(initialSyncTree)),
                 setSync: jest.fn(() => Promise.resolve()),
-                getServerInfo: jest.fn(() => Promise.resolve(oldServerInfo)),
+                getServerInfo: jest.fn(() => Promise.resolve({...oldServerInfo})),
                 setServerInfo: jest.fn(() => Promise.resolve()),
                 getChangelogs: jest.fn(() => Promise.resolve(new Changelogs())),
                 setChangelogs: jest.fn(() => Promise.resolve()),
@@ -209,7 +209,7 @@ describe(RepoBuildService.name, () => {
         it('creates all the repo files', async () => {
             const a3sDirectory = {
                 setRawSync: jest.fn(() => Promise.resolve()),
-                getServerInfo: jest.fn(() => Promise.resolve(oldServerInfo)),
+                getServerInfo: jest.fn(() => Promise.resolve({...oldServerInfo})),
                 setServerInfo: jest.fn(() => Promise.resolve()),
                 setAutoconfig: jest.fn((_args) => Promise.resolve()),
                 setEvents: jest.fn(() => Promise.resolve()),
@@ -264,7 +264,7 @@ describe(RepoBuildService.name, () => {
 
             const a3sDirectory = {
                 setRawSync: jest.fn(() => Promise.resolve()),
-                getServerInfo: jest.fn(() => Promise.resolve(oldServerInfo)),
+                getServerInfo: jest.fn(() => Promise.resolve({...oldServerInfo})),
                 setServerInfo: jest.fn(() => Promise.resolve()),
                 setAutoconfig: jest.fn((_args) => Promise.resolve()),
                 setEvents: jest.fn(() => Promise.resolve()),
@@ -296,5 +296,43 @@ describe(RepoBuildService.name, () => {
             expect(protocolType.prompt).toBe('https://');
 
         })
+    });
+});
+
+describe(RepoBuildService.name + '.initializeRepository URL handling', () => {
+    function createService(url: string) {
+        const a3sDirectory = {
+            setRawSync: jest.fn(() => Promise.resolve()),
+            setServerInfo: jest.fn(() => Promise.resolve()),
+            setAutoconfig: jest.fn((_args) => Promise.resolve()),
+            setEvents: jest.fn(() => Promise.resolve()),
+            setChangelogs: jest.fn(() => Promise.resolve()),
+        };
+        const service = new RepoBuildService(
+            a3sDirectory as unknown as A3sDirectory,
+            {} as SyncGenerationService,
+            {} as ZSyncGenerationService,
+            new SyncComparisonService(),
+            url,
+            repoName,
+        );
+        return {service, a3sDirectory};
+    }
+
+    it('rejects URLs it cannot parse', async () => {
+        await expect(createService('not a url').service.initializeRepository()).rejects.toThrow('could not get proper URL from config');
+    });
+
+    it('rejects protocols other than HTTP and HTTPS', async () => {
+        await expect(createService('ftp://foo').service.initializeRepository()).rejects.toThrow('support protocols other than HTTP and HTTPS');
+    });
+
+    it('uses an explicit port and keeps the path', async () => {
+        const {service, a3sDirectory} = createService('https://foo:8443/mods');
+        await service.initializeRepository();
+
+        const {protocole} = a3sDirectory.setAutoconfig.mock.calls[0][0];
+        expect(protocole.port).toBe('8443');
+        expect(protocole.url).toBe('foo/mods');
     });
 });

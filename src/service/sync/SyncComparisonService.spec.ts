@@ -262,3 +262,26 @@ describe(fileCount.name, () => {
         }, done, fileCount);
     });
 });
+
+describe('diff consistency checks', () => {
+    function captureLeafCallback(diffFunction: (stream: ParallelSyncStream) => Promise<unknown>) {
+        let leafCb!: (comparisonContext: ComparisonContext) => void;
+        diffFunction({onLeaf: (cb: typeof leafCb) => { leafCb = cb; }, onEnd: () => {}} as unknown as ParallelSyncStream);
+        return leafCb;
+    }
+
+    it('modDiff throws when the same file belongs to different addons', () => {
+        const leafCb = captureLeafCallback(modDiff);
+
+        expect(() => leafCb({
+            a: new SyncTreeLeaf('file', '@a', '/@a/file', 'hash', 1),
+            b: new SyncTreeLeaf('file', '@b', '/@a/file', 'hash', 1),
+        })).toThrow('both files should belong to the same addon');
+    });
+
+    it('fileDiff throws when neither side has the file', () => {
+        const leafCb = captureLeafCallback(fileDiff);
+
+        expect(() => leafCb({a: null, b: null})).toThrow('are you kidding me?');
+    });
+});
