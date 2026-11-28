@@ -18,7 +18,10 @@
 
     "noFallthroughCasesInSwitch": true,
     "noImplicitOverride": true,
-    "forceConsistentCasingInFileNames": true
+    "forceConsistentCasingInFileNames": true,
+    // config 5's bundled CJS typings (types/lib/config.d.ts) fail TS1542 under
+    // module node16; the types themselves still resolve fine.
+    "skipLibCheck": true
   },
   "include": [
     "src/**/*"

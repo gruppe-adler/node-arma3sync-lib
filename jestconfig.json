@@ -5,6 +5,13 @@
   "transform": {
     "^.+\\.tsx?$": "ts-jest"
   },
-  "testEnvironment": "node",
-  "collectCoverage": true
+  "moduleNameMapper": {
+    "^config$": "<rootDir>/util/jest-config-shim.js"
+  },
+  "testEnvironment": "<rootDir>/util/jest-environment.js",
+  "collectCoverage": true,
+  "coveragePathIgnorePatterns": [
+    "/node_modules/",
+    "<rootDir>/util/"
+  ]
 }

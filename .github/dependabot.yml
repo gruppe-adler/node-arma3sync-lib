@@ -29,3 +29,7 @@ updates:
       # Keep @types/node on the major that matches the lowest supported Node version.
       - dependency-name: "@types/node"
         update-types: ["version-update:semver-major"]
+      # TypeScript 7 ships no compiler API on npm, so ts-jest can't support it yet
+      # (kulshekhar/ts-jest#5366). Revisit once ts-jest supports TS 7.
+      - dependency-name: "typescript"
+        versions: [">=7"]
