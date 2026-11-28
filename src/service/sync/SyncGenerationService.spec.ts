@@ -1,5 +1,6 @@
 import {SyncGenerationService} from './SyncGenerationService';
 import {readFileSync, unlinkSync, symlinkSync} from 'fs';
+import {resolve} from 'path';
 import {SyncTreeBranch} from '../../model/SyncTreeBranch';
 import {getLogger, setLogger} from '../../config';
 
@@ -76,6 +77,18 @@ describe(SyncGenerationService.name, () => {
         it('does not fail if symlink target does not exist', async () => {
             const service = new SyncGenerationService(a3sExampleModsDir);
             await expect(service.generateSync()).resolves.toBeTruthy();
+        });
+        it('follows symlinks with an absolute target', async () => {
+            const link = `${a3sExampleModsDir}/@absoluteLink`;
+            symlinkSync(resolve(a3sExampleModsDir, '../symlinkedMod'), link, 'junction');
+            try {
+                const sync = await new SyncGenerationService(a3sExampleModsDir).generateSync();
+
+                expect(sync.branches['@absoluteLink']).toBeInstanceOf(SyncTreeBranch);
+                expect(sync.branches['@absoluteLink'].isAddon).toBe(true);
+            } finally {
+                unlinkSync(link);
+            }
         });
         it('does not list symlink target that does not exist', async () => {
             const service = new SyncGenerationService(a3sExampleModsDir);

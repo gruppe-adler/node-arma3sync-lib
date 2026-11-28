@@ -11,13 +11,22 @@ on:
 jobs:
   build:
 
-    runs-on: ubuntu-latest
+    runs-on: ${{ matrix.os }}
 
     strategy:
+      fail-fast: false
       matrix:
+        os: [ubuntu-latest]
         node: [22, 24, 26]
+        include:
+          - os: windows-latest
+            node: 26
 
     steps:
+    # the test fixtures contain a symlinked mod; Git for Windows checks symlinks out as plain files by default
+    - name: Enable symlinks
+      if: runner.os == 'Windows'
+      run: git config --global core.symlinks true
     - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
     - name: Use Node.js ${{ matrix.node }}
       uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
@@ -33,7 +42,9 @@ jobs:
     - name: Smoke test built package
       run: npm run test:dist
     - name: Upload coverage to Codecov
+      if: runner.os == 'Linux'
       uses: codecov/codecov-action@303a32d7a59b442fa8d48b6a1cc6825c09c847a5 # v7.1.1
       with:
         token: ${{ secrets.CODECOV_TOKEN }}
         directory: ./coverage/
+
