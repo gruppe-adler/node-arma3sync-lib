@@ -27,6 +27,8 @@ declare module 'java.io' {
     class OutputStream {
         constructor();
         writeObject(obj: object): Buffer;
+        /** the underlying `byte` ByteBuffer; `copy()` returns the bytes written so far */
+        out: {copy(): Buffer};
     }
 
     export {

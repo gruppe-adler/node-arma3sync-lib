@@ -6,10 +6,11 @@ import {existsSync, mkdirSync, readFile, writeFile} from 'fs';
 import {promisify} from 'util';
 import {gunzip, gzip} from 'zlib';
 import {A3sEventsDto} from '../model/A3sEventsDto';
-import {InputObjectStream, OutputObjectStream} from 'java.io';
+import {InputObjectStream} from 'java.io';
 import {serializeA3sEvents} from '../java/A3sEvents';
 import {serializeA3sSyncTreeDirectory} from '../java/A3sSyncTreeDirectory';
 import {GenericJObject} from '../java/serializer/interfaces';
+import {writeJavaObject} from '../java/serializer/stream';
 import {Path} from '../util/aliases';
 import {serializeA3sServerInfo} from '../java/A3sServerInfo';
 import {A3sChangelogsDto} from '../model/A3sChangelogsDto';
@@ -98,7 +99,7 @@ export class A3sDirectory implements A3sAccess {
     private setFile(name: string, contents: GenericJObject): Promise<void> {
         const path = this.a3sDirectory + '/' + name;
         return Promise
-            .resolve(new OutputObjectStream().writeObject(contents))
+            .resolve(writeJavaObject(contents))
             .then(buffer => promisify(gzip)(buffer))
             .then(rawFile => promisify(writeFile)(path, rawFile))
     }
