@@ -11,6 +11,7 @@ export class ModDiffResult {
     ) {}
 }
 
+/** paths relative to the repo path, ex. `/@mod/addons/x.pbo` */
 export class FileDiffResult {
     constructor(
         public newFiles: string[],
@@ -101,12 +102,12 @@ export function fileDiff(comparisonStream: ParallelSyncStream): Promise<FileDiff
         const b = comparisonContext.b;
         if (a && b) {
             if (a.sha1 !== b.sha1) {
-                changedFiles.push(b.name);
+                changedFiles.push(b.path);
             }
         } else if (b) {
-            newFiles.push(b.name);
+            newFiles.push(b.path);
         } else if (a) {
-            deletedFiles.push(a.name);
+            deletedFiles.push(a.path);
         } else {
             throw new Error('are you kidding me?');
         }

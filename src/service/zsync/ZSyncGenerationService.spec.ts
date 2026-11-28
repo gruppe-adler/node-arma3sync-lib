@@ -1,6 +1,6 @@
 import {UpdateResult, ZSyncGenerationService} from './ZSyncGenerationService';
 import {readdirSync} from 'fs';
-import {utimesSync, mkdirSync, writeFileSync, promises as fsPromises} from 'fs';
+import {existsSync, utimesSync, mkdirSync, symlinkSync, writeFileSync, promises as fsPromises} from 'fs';
 import {zsyncmake} from './zsyncmake';
 
 const stoneAge = new Date('1981-10-11');
@@ -10,6 +10,10 @@ const notOld = new Date('1996-12-30');
 async function prepareFixture(): Promise<string> {
     const tmp = `/tmp/${Math.random()}`;
     await fsPromises.cp(__dirname + '/../../../resources/test/zsync-mock-fs', tmp, {recursive: true});
+    // real zsync files are never empty (empty ones get rewritten)
+    for (const zsync of ['does-not-need-update.zsync', 'does-not-need-update2.zsync', 'foo/bar/needs-update.zsync']) {
+        writeFileSync(`${tmp}/${zsync}`, 'zsync');
+    }
     utimesSync(`${tmp}/does-not-need-update`, stoneAge, stoneAge);
     utimesSync(`${tmp}/does-not-need-update.zsync`, stoneAge, stoneAge);
     utimesSync(`${tmp}/does-not-need-update2`, stoneAge, stoneAge);
@@ -65,6 +69,13 @@ describe(ZSyncGenerationService.name, () => {
             await expect(service.writeSingle('/@mod/../../etc/passwd')).rejects.toThrow('dont try to escape the repository');
             expect(zsyncmake).not.toHaveBeenCalled();
         });
+        it('accepts file names that contain two dots', async () => {
+            const zsyncmake = jest.fn();
+            const service = new ZSyncGenerationService('http://foo', '/var/lib/foo', zsyncmake);
+
+            await service.writeSingle('/@mod/addons/foo..bar.pbo');
+            expect(zsyncmake).toHaveBeenCalledWith('/@mod/addons/foo..bar.pbo');
+        });
     });
     describe('clearAll', () => {
 
@@ -85,6 +96,18 @@ describe(ZSyncGenerationService.name, () => {
             expect(readdirSync(`${dir}/foo`)).toEqual(['bar', 'missing']);
             expect(readdirSync(`${dir}/foo/bar`)).toEqual(['needs-update']);
 
+        });
+
+        it('follows symlinked directories', async () => {
+            const dir = await prepareFixture();
+            mkdirSync(`${dir}-target`);
+            writeFileSync(`${dir}-target/l.pbo.zsync`, 'zsync');
+            symlinkSync(`${dir}-target`, `${dir}/@linked`, 'junction');
+
+            const nDeleted = await new ZSyncGenerationService('http://foo', dir, zsyncmake).clear('/');
+
+            expect(nDeleted).toBe(5);
+            expect(existsSync(`${dir}-target/l.pbo.zsync`)).toBe(false);
         });
     });
 
@@ -116,6 +139,45 @@ describe(ZSyncGenerationService.name, () => {
             await service.update();
             expect(args[1]).toContain('/foo/missing');
 
+        });
+        it('rewrites the zsync of a changed file, even if it looks up to date', async () => {
+            // ex. replaced by an older copy of the file: mv from a staging folder, rsync -a, unzip
+            const counts = await service.update('', new Set(['/does-not-need-update']));
+
+            expect(counts).toEqual(new UpdateResult(1, 2, 1, 1));
+            expect(args.map(argset => argset[0])).toContain('/does-not-need-update');
+        });
+        it('passes changed files on to subdirectories', async () => {
+            writeFileSync(`${dir}/foo/bar/up-to-date`, '');
+            writeFileSync(`${dir}/foo/bar/up-to-date.zsync`, 'zsync');
+            utimesSync(`${dir}/foo/bar/up-to-date`, stoneAge, stoneAge);
+
+            const counts = await service.update('', new Set(['/foo/bar/up-to-date']));
+
+            expect(counts).toEqual(new UpdateResult(1, 2, 1, 2));
+            expect(args.map(argset => argset[0])).toContain('/foo/bar/up-to-date');
+        });
+        it('rewrites empty zsync files', async () => {
+            writeFileSync(`${dir}/does-not-need-update.zsync`, '');
+            utimesSync(`${dir}/does-not-need-update.zsync`, notOld, notOld);
+
+            const counts = await service.update();
+
+            expect(counts).toEqual(new UpdateResult(1, 2, 1, 1));
+            expect(args.map(argset => argset[0])).toContain('/does-not-need-update');
+        });
+        it('follows symlinked directories and files', async () => {
+            mkdirSync(`${dir}-target/addons`, {recursive: true});
+            writeFileSync(`${dir}-target/addons/l.pbo`, 'l');
+            symlinkSync(`${dir}-target`, `${dir}/@linked`, 'junction');
+            writeFileSync(`${dir}-shared.bikey`, 'key');
+            symlinkSync(`${dir}-shared.bikey`, `${dir}/foo/shared.bikey`, 'file');
+            symlinkSync(`${dir}-does-not-exist`, `${dir}/foo/dangling`, 'file');
+
+            const counts = await service.update();
+
+            expect(counts).toEqual(new UpdateResult(3, 1, 1, 2));
+            expect(args.map(argset => argset[0])).toEqual(expect.arrayContaining(['/@linked/addons/l.pbo', '/foo/shared.bikey']));
         });
         it('does *not* walk into the .a3s directory, because that would be stupid', async () => {
             mkdirSync(dir + '/.a3s');

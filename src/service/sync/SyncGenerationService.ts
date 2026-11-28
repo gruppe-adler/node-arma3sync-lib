@@ -1,11 +1,11 @@
-import {Dirent, existsSync, readdir, stat} from 'fs'
-import {promisify} from 'util';
+import {stat} from 'fs/promises';
 import {Path} from '../../util/aliases';
 import {getFileHasher, getLogger} from '../../config';
 import {SyncTreeBranch} from '../../model/SyncTreeBranch';
 import {SyncTreeLeaf} from '../../model/SyncTreeLeaf';
 import {toNameMap} from '../../util/funcs';
 import {createLimiter, Limiter} from '../../util/limit';
+import {DirectoryEntry, listDirectory} from '../../util/fs';
 
 function checkPath(subDir: Path) {
     if (!subDir.startsWith('/')) {
@@ -41,40 +41,27 @@ export class SyncGenerationService {
         const subPath = currentPath.slice(this.repoPath.length);
         const name = subPath.split('/').pop() || '';
 
-        let entries: Dirent[] = [];
+        let entries: DirectoryEntry[] = [];
         try {
-            entries = await promisify(readdir)(currentPath, {withFileTypes: true});
+            // symlinks are followed, so linked mod folders and linked files (ex. a shared .bikey) are included
+            entries = await listDirectory(currentPath);
         } catch (e) {
             getLogger().error(e instanceof Error ? e.message : String(e));
             return Promise.reject(e);
         }
 
-        const dataDirectories: Dirent[] = entries
-            .filter((file) => {
-                if (file.name === '.a3s') {
-                    return false;
-                }
-                if (file.isDirectory()) {
-                    return true;
-                }
-                if (file.isSymbolicLink()) {
-                    // existsSync follows the link: false for dangling links, works for relative and absolute targets
-                    // potential performance hit: sync code
-                    return existsSync(`${currentPath}/${file.name}`);
-                }
-                return false;
-            });
+        const dataDirectories = entries.filter(entry => entry.kind === 'directory' && entry.name !== '.a3s');
         const isAddon = dataDirectories.find(dir => dir.name.toLowerCase() === 'addons') !== undefined;
         addon = isAddon ? name : addon;
         const directoryDtos: { [p: string]: SyncTreeBranch } = toNameMap<SyncTreeBranch>(await Promise.all(
-            dataDirectories.map((file) => this.walk(`${currentPath}/${file.name}`, addon))
+            dataDirectories.map((dir) => this.walk(`${currentPath}/${dir.name}`, addon))
         ));
 
-        const files = entries.filter((entry: Dirent) => entry.isFile() && !entry.name.endsWith('.zsync'));
-        const fileInfos = await Promise.all(files.map((file: Dirent) => this.limit(async () => {
+        const files = entries.filter(entry => entry.kind === 'file' && !entry.name.endsWith('.zsync'));
+        const fileInfos = await Promise.all(files.map((file) => this.limit(async () => {
             const filePath = `${currentPath}/${file.name}`;
             const hash = await getFileHasher().hash(filePath);
-            const fileStat = await promisify(stat)(filePath);
+            const fileStat = await stat(filePath);
             return {hash, size: fileStat.size};
         })));
 

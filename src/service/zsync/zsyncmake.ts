@@ -2,6 +2,7 @@ import {Path} from '../../util/aliases';
 import {execFile} from "child_process";
 import {getLogger} from '../../config';
 import config = require('config');
+import {escapesRepository} from '../../util/fs';
 
 /** the subset of child_process.execFile that zsyncmake needs */
 export type ExecFile = (
@@ -11,7 +12,7 @@ export type ExecFile = (
 ) => unknown;
 
 function checkPath(file: Path) {
-    if (file.indexOf('..') !== -1) {
+    if (escapesRepository(file)) {
         throw new Error('dont try to escape the repository');
     }
 }

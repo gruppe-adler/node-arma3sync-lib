@@ -90,6 +90,21 @@ describe(SyncGenerationService.name, () => {
                 unlinkSync(link);
             }
         });
+        it('follows symlinks to files', async () => {
+            const target = resolve(a3sExampleModsDir, '../symlinkedMod/addons/foo');
+            const link = `${a3sExampleModsDir}/@tfar_autoswitch/linked.bikey`;
+            symlinkSync(target, link, 'file');
+            try {
+                const sync = await new SyncGenerationService(a3sExampleModsDir).generateSync();
+                const linked = sync.branches['@tfar_autoswitch'].leaves['linked.bikey'];
+
+                expect(linked.path).toBe('/@tfar_autoswitch/linked.bikey');
+                expect(linked.addon).toBe('@tfar_autoswitch');
+                expect(linked.sha1).toBe('0');
+            } finally {
+                unlinkSync(link);
+            }
+        });
         it('does not list symlink target that does not exist', async () => {
             const service = new SyncGenerationService(a3sExampleModsDir);
             const sync = await service.generateSync();
