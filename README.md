@@ -12,6 +12,18 @@ a3s.getEvents().then(events => { /*pure awesome*/});
 
 ```
 
+## Building a repository
+
+```ts
+import {repoBuildService} from 'arma3sync-lib';
+
+await repoBuildService.initializeRepository(); // once, for a new repository
+await repoBuildService.update();               // after every change to the mods
+```
+
+`initializeRepository()` refuses to run on a repository that already has `.a3s/serverinfo` (also one built by
+ArmA3Sync): starting over at revision 0 would hide updates from players. `update()` needs an initialized repository.
+
 ## Requirements
 
 Building a repository (`RepoBuildService`, `ZSyncGenerationService`) runs `zsyncmake`, so it has to be on the `PATH`

@@ -34,6 +34,7 @@ describe(RepoBuildService.name, () => {
     describe('update', () => {
         it('uses zsyncservice to walk over everything', async () => {
             const a3sDirectory = {
+                isInitialized: jest.fn(() => Promise.resolve(true)),
                 getSync: jest.fn(() => Promise.resolve(new SyncTreeBranch('', '', false, {}, {}))),
                 setSync: jest.fn(() => Promise.resolve()),
                 getServerInfo: jest.fn(() => Promise.resolve({...oldServerInfo})),
@@ -120,6 +121,7 @@ describe(RepoBuildService.name, () => {
                 written.push(name);
             });
             const a3sDirectory = {
+                isInitialized: jest.fn(() => Promise.resolve(true)),
                 getSync: jest.fn(() => Promise.resolve(SyncTreeBranch.root({}, {}))),
                 setSync: write('sync'),
                 getServerInfo: jest.fn(() => Promise.resolve({...oldServerInfo})),
@@ -148,6 +150,7 @@ describe(RepoBuildService.name, () => {
 
             async function build(events: A3sEventsDto) {
                 const a3sDirectory = {
+                    isInitialized: jest.fn(() => Promise.resolve(true)),
                     getSync: jest.fn(() => Promise.resolve(SyncTreeBranch.root({}, {}))),
                     setSync: jest.fn(() => Promise.resolve()),
                     getServerInfo: jest.fn(() => Promise.resolve({...oldServerInfo})),
@@ -187,6 +190,7 @@ describe(RepoBuildService.name, () => {
 
             async function build(oldSync: SyncTreeBranch, newSync: SyncTreeBranch) {
                 const a3sDirectory = {
+                    isInitialized: jest.fn(() => Promise.resolve(true)),
                     getSync: jest.fn(() => Promise.resolve(oldSync)),
                     setSync: jest.fn(() => Promise.resolve()),
                     getServerInfo: jest.fn(() => Promise.resolve({...oldServerInfo, repositoryContentUpdated: true})),
@@ -246,6 +250,7 @@ describe(RepoBuildService.name, () => {
                 } ,{});
 
             const a3sDirectory = {
+                isInitialized: jest.fn(() => Promise.resolve(true)),
                 getSync: jest.fn(() => Promise.resolve(initialSyncTree)),
                 setSync: jest.fn(() => Promise.resolve()),
                 getServerInfo: jest.fn(() => Promise.resolve({...oldServerInfo})),
@@ -297,6 +302,7 @@ describe(RepoBuildService.name, () => {
                 }, {});
 
             const a3sDirectory = {
+                isInitialized: jest.fn(() => Promise.resolve(true)),
                 getSync: jest.fn(() => Promise.resolve(initialSyncTree)),
                 setSync: jest.fn(() => Promise.resolve()),
                 getServerInfo: jest.fn(() => Promise.resolve({...oldServerInfo})),
@@ -337,6 +343,7 @@ describe(RepoBuildService.name, () => {
     describe('initializeRepository', () => {
         it('creates all the repo files', async () => {
             const a3sDirectory = {
+                isInitialized: jest.fn(() => Promise.resolve(false)),
                 setRawSync: jest.fn(() => Promise.resolve()),
                 getServerInfo: jest.fn(() => Promise.resolve({...oldServerInfo})),
                 setServerInfo: jest.fn(() => Promise.resolve()),
@@ -392,6 +399,7 @@ describe(RepoBuildService.name, () => {
             const publicURL = 'https://foo'
 
             const a3sDirectory = {
+                isInitialized: jest.fn(() => Promise.resolve(false)),
                 setRawSync: jest.fn(() => Promise.resolve()),
                 getServerInfo: jest.fn(() => Promise.resolve({...oldServerInfo})),
                 setServerInfo: jest.fn(() => Promise.resolve()),
@@ -431,6 +439,7 @@ describe(RepoBuildService.name, () => {
 describe(RepoBuildService.name + '.initializeRepository URL handling', () => {
     function createService(url: string) {
         const a3sDirectory = {
+            isInitialized: jest.fn(() => Promise.resolve(false)),
             setRawSync: jest.fn(() => Promise.resolve()),
             setServerInfo: jest.fn(() => Promise.resolve()),
             setAutoconfig: jest.fn((_args) => Promise.resolve()),
@@ -463,5 +472,95 @@ describe(RepoBuildService.name + '.initializeRepository URL handling', () => {
         const {protocole} = a3sDirectory.setAutoconfig.mock.calls[0][0];
         expect(protocole.port).toBe('8443');
         expect(protocole.url).toBe('foo/mods');
+    });
+
+    it.each([
+        // a trailing slash would end up in every client request (//.a3s/sync)
+        ['http://mods.my-clan.com/', 'mods.my-clan.com', '80'],
+        ['http://a3s.gruppe-adler.de/mods/', 'a3s.gruppe-adler.de/mods', '80'],
+        ['http://a3s.gruppe-adler.de/mods//', 'a3s.gruppe-adler.de/mods', '80'],
+        // host names are case insensitive, paths are not
+        ['https://Mods.My-Clan.com/Mods', 'mods.my-clan.com/Mods', '443'],
+        ['http://10.0.0.1:8080/mods/', '10.0.0.1/mods', '8080'],
+        ['https://foo:443/', 'foo', '443'],
+        ['http://foo/my mods/', 'foo/my mods', '80'],
+        ['http://foo/my%20mods', 'foo/my mods', '80'],
+    ])('stores %j as url %j, port %j', async (publicURL, url, port) => {
+        const {service, a3sDirectory} = createService(publicURL);
+        await service.initializeRepository();
+
+        const {protocole} = a3sDirectory.setAutoconfig.mock.calls[0][0];
+        expect(protocole.url).toBe(url);
+        expect(protocole.port).toBe(port);
+    });
+
+    it('refuses to initialize a repository twice', async () => {
+        const {service, a3sDirectory} = createService('http://foo');
+        a3sDirectory.isInitialized.mockResolvedValue(true);
+
+        await expect(service.initializeRepository()).rejects.toThrow('repository is already initialized');
+        expect(a3sDirectory.setServerInfo).not.toHaveBeenCalled();
+        expect(a3sDirectory.setChangelogs).not.toHaveBeenCalled();
+        expect(a3sDirectory.setEvents).not.toHaveBeenCalled();
+        expect(a3sDirectory.setRawSync).not.toHaveBeenCalled();
+        expect(a3sDirectory.setAutoconfig).not.toHaveBeenCalled();
+    });
+});
+
+describe(RepoBuildService.name + '.update with missing files', () => {
+    const enoent = () => Promise.reject(Object.assign(new Error('ENOENT: no such file'), {code: 'ENOENT'}));
+
+    function createService(a3sOverrides: object) {
+        const a3sDirectory = {
+            isInitialized: jest.fn(() => Promise.resolve(true)),
+            getSync: jest.fn(() => Promise.resolve(SyncTreeBranch.root({}, {}))),
+            setSync: jest.fn(() => Promise.resolve()),
+            getServerInfo: jest.fn(() => Promise.resolve({...oldServerInfo})),
+            setServerInfo: jest.fn(() => Promise.resolve()),
+            getChangelogs: jest.fn(() => Promise.resolve(new Changelogs())),
+            setChangelogs: jest.fn((_changelogs: A3sChangelogsDto) => Promise.resolve()),
+            getEvents: jest.fn(() => Promise.resolve({list: []} as A3sEventsDto)),
+            setEvents: jest.fn((_events: A3sEventsDto) => Promise.resolve()),
+            ...a3sOverrides,
+        };
+        const service = new RepoBuildService(
+            a3sDirectory as unknown as A3sDirectory,
+            {generateSync: () => Promise.resolve(SyncTreeBranch.root({}, {}))} as unknown as SyncGenerationService,
+            {update: () => Promise.resolve(new UpdateResult())} as unknown as ZSyncGenerationService,
+            new SyncComparisonService(),
+            publicURL,
+            repoName,
+        );
+        return {service, a3sDirectory};
+    }
+
+    it('refuses to update a repository that was never initialized', async () => {
+        const {service, a3sDirectory} = createService({isInitialized: jest.fn(() => Promise.resolve(false))});
+
+        await expect(service.update()).rejects.toThrow('repository is not initialized: call initializeRepository() first');
+        expect(a3sDirectory.getSync).not.toHaveBeenCalled();
+    });
+
+    it('starts new changelogs if there are none, like ArmA3Sync', async () => {
+        const {service, a3sDirectory} = createService({getChangelogs: jest.fn(enoent)});
+
+        await service.update();
+
+        expect(a3sDirectory.setChangelogs.mock.calls[0][0].list.map(changelog => changelog.revision)).toEqual([2]);
+    });
+
+    it('writes empty events if there are none, like ArmA3Sync', async () => {
+        const {service, a3sDirectory} = createService({getEvents: jest.fn(enoent)});
+
+        await service.update();
+
+        expect(a3sDirectory.setEvents).toHaveBeenCalledWith({list: []});
+    });
+
+    it('fails on other errors', async () => {
+        const eacces = () => Promise.reject(Object.assign(new Error('EACCES: permission denied'), {code: 'EACCES'}));
+        const {service} = createService({getEvents: jest.fn(eacces)});
+
+        await expect(service.update()).rejects.toThrow('EACCES');
     });
 });

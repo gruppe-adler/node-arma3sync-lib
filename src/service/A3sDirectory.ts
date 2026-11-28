@@ -3,7 +3,7 @@ import {A3sAutoconfigDto} from '../dto/A3sAutoconfigDto';
 import {A3sServerInfoDto} from '../model/A3sServerInfoDto';
 import {A3sSyncTreeDirectoryDto} from '../model/a3sSync';
 import {existsSync, mkdirSync, readFile} from 'fs';
-import {rename, rm, writeFile} from 'fs/promises';
+import {access, rename, rm, writeFile} from 'fs/promises';
 import {randomBytes} from 'crypto';
 import {promisify} from 'util';
 import {gunzip, gzip} from 'zlib';
@@ -28,6 +28,11 @@ export class A3sDirectory implements A3sAccess {
         if (!existsSync(a3sDirectory)) {
             mkdirSync(a3sDirectory);
         }
+    }
+
+    /** true if the repository has a serverinfo, i.e. was initialized (by this library or by ArmA3Sync) */
+    public isInitialized(): Promise<boolean> {
+        return access(this.a3sDirectory + '/' + A3SFiles.SERVERINFO).then(() => true, () => false);
     }
 
     public getChangelogs(): Promise<Changelogs> {

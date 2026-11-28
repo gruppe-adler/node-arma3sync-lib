@@ -99,6 +99,14 @@ describe(zsyncmake.name + ' details', () => {
         expect(execFile).not.toHaveBeenCalled();
     });
 
+    it('does not double the slash after a public URL that ends with one', async () => {
+        const {execFile, calls} = capturingExecFile();
+
+        await zsyncmakeWithExecFile('/@mod/x.pbo', execFile, 'http://foo/mods/', '/var/lib/repo');
+
+        expect(calls[0].args[2]).toBe('http://foo/mods/@mod/x.pbo');
+    });
+
     it('accepts file names that contain two dots', async () => {
         const {execFile, calls} = capturingExecFile();
 

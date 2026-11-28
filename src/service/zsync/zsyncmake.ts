@@ -26,7 +26,7 @@ function checkPath(file: Path) {
  * so updating such a file failed. ArmA3Sync itself always describes the file as it is.
  */
 function getArgs(publicURL: string, rootPath: Path, file: Path): string[] {
-    return ['-Z', '-eu', `${publicURL}${file}`, '-o', `${rootPath}${file}.zsync`, `${rootPath}${file}`];
+    return ['-Z', '-eu', `${publicURL.replace(/\/+$/, '')}${file}`, '-o', `${rootPath}${file}.zsync`, `${rootPath}${file}`];
 }
 
 export async function zsyncmake(file: Path): Promise<void> {

@@ -5,7 +5,7 @@ import {SyncTreeBranch} from '../../model/SyncTreeBranch';
 import {SyncTreeLeaf} from '../../model/SyncTreeLeaf';
 import {toNameMap} from '../../util/funcs';
 import {createLimiter, Limiter} from '../../util/limit';
-import {DirectoryEntry, isExcludedDirectory, isExcludedFile, listDirectory} from '../../util/fs';
+import {DirectoryEntry, enterDirectory, isExcludedDirectory, isExcludedFile, listDirectory} from '../../util/fs';
 
 function checkPath(subDir: Path) {
     if (!subDir.startsWith('/')) {
@@ -29,20 +29,28 @@ export class SyncGenerationService {
     }
 
     public generateSync(): Promise<SyncTreeBranch> {
-        return this.walk(this.repoPath);
+        // the root can't be its own ancestor, so it is never skipped
+        return this.walk(this.repoPath, '', new Set()) as Promise<SyncTreeBranch>;
     }
 
     public generatePartialSync(subDir: Path): Promise<SyncTreeBranch> {
         checkPath(subDir);
-        return this.walk(this.repoPath + subDir);
+        return this.walk(this.repoPath + subDir, '', new Set()) as Promise<SyncTreeBranch>;
     }
 
-    private async walk(currentPath: string, addon: string = ''): Promise<SyncTreeBranch> {
+    /** @returns null if the directory is a symlink to one of its ancestors */
+    private async walk(currentPath: string, addon: string, ancestors: ReadonlySet<string>): Promise<SyncTreeBranch | null> {
         const subPath = currentPath.slice(this.repoPath.length);
         const name = subPath.split('/').pop() || '';
 
         let entries: DirectoryEntry[] = [];
+        let inside: ReadonlySet<string> | null;
         try {
+            inside = await enterDirectory(currentPath, ancestors);
+            if (!inside) {
+                getLogger().warn(`skipping ${currentPath}: it links to one of its parent folders`);
+                return null;
+            }
             // symlinks are followed, so linked mod folders and linked files (ex. a shared .bikey) are included
             entries = await listDirectory(currentPath);
         } catch (e) {
@@ -56,9 +64,9 @@ export class SyncGenerationService {
         // like ArmA3Sync, files belong to the outermost addon folder: one nested inside another addon
         // (ex. @mod/optionals/addons) is still marked as addon, but is not an addon of its own
         addon = addon || (isAddon ? name : '');
-        const directoryDtos: { [p: string]: SyncTreeBranch } = toNameMap<SyncTreeBranch>(await Promise.all(
-            dataDirectories.map((dir) => this.walk(`${currentPath}/${dir.name}`, addon))
-        ));
+        const directoryDtos: { [p: string]: SyncTreeBranch } = toNameMap<SyncTreeBranch>((await Promise.all(
+            dataDirectories.map((dir) => this.walk(`${currentPath}/${dir.name}`, addon, inside))
+        )).filter(branch => branch !== null));
 
         const files = entries.filter(entry => entry.kind === 'file' && !isExcludedFile(entry.name));
         const fileInfos = await Promise.all(files.map((file) => this.limit(async () => {

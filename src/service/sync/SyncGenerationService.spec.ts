@@ -189,6 +189,25 @@ describe(SyncGenerationService.name + ' file selection', () => {
     });
 });
 
+describe(SyncGenerationService.name + ' with a symlink loop', () => {
+    const defaultLogger = getLogger();
+    afterEach(() => setLogger(defaultLogger));
+
+    it('skips a link to a parent folder instead of repeating the repository', async () => {
+        const logger = {debug: jest.fn(), info: jest.fn(), warn: jest.fn(), error: jest.fn()};
+        setLogger(logger);
+        const repo = mkdtempSync(join(tmpdir(), 'a3s-loop-'));
+        mkdirSync(join(repo, '@a/addons'), {recursive: true});
+        writeFileSync(join(repo, '@a/addons/a.pbo'), 'a');
+        symlinkSync(repo, join(repo, '@a/loop'), 'junction');
+
+        const sync = await new SyncGenerationService(repo).generateSync();
+
+        expect(Object.keys(sync.branches['@a'].branches)).toEqual(['addons']);
+        expect(logger.warn).toHaveBeenCalledWith(expect.stringContaining('links to one of its parent folders'));
+    });
+});
+
 describe(SyncGenerationService.name + ' errors', () => {
     const defaultLogger = getLogger();
 

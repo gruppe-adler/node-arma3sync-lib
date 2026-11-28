@@ -177,6 +177,15 @@ describe(ZSyncGenerationService.name, () => {
             expect(args.map(argset => argset[0])).not.toEqual(expect.arrayContaining(['/foo/x.pbo.zip']));
             expect(existsSync(`${dir}/foo/x.pbo.zip.zsync`)).toBe(false);
         });
+        it('skips symlinks to parent folders', async () => {
+            symlinkSync(dir, `${dir}/foo/loop`, 'junction');
+
+            const counts = await service.update();
+
+            expect(counts).toEqual(new UpdateResult(1, 1, 1, 2));
+            // 3 zsync files are left after the update (the orphaned one was deleted), each counted once
+            expect(await new ZSyncGenerationService('http://foo', dir, zsyncmake).clear('')).toBe(3);
+        });
         it('follows symlinked directories and files', async () => {
             mkdirSync(`${dir}-target/addons`, {recursive: true});
             writeFileSync(`${dir}-target/addons/l.pbo`, 'l');
