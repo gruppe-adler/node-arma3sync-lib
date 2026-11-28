@@ -89,6 +89,7 @@ export class RepoBuildService {
                 protocole: {
                     connectionTimeOut: "300000",
                     encryptionMode: null,
+                    validateSSLCertificate: true,
                     login: "anonymous",
                     password: "",
                     port: port,

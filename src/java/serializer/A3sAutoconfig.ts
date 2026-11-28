@@ -1,12 +1,12 @@
-import {A3sAutoconfigDto, A3sRepositoryProtocolDto} from '../../dto/A3sAutoconfigDto';
-import {classField} from './util/field-declarations';
+import {A3sAutoconfigDto, A3sFavoriteServerDto, A3sRepositoryProtocolDto} from '../../dto/A3sAutoconfigDto';
+import {bool, classField, int} from './util/field-declarations';
 import {java as serializers} from './implementation'
 import {GenericJObject} from './interfaces';
 
 export function serializeA3sAutoconfig(autoconfig: A3sAutoconfigDto): GenericJObject {
     return {
         $: {
-            favoriteServers: serializers.util.ArrayList(autoconfig.favoriteServers, () => {throw new Error('not supported');}),
+            favoriteServers: serializers.util.ArrayList(autoconfig.favoriteServers, serializeFavoriteServer),
             protocole: serializeProtocole(autoconfig.protocole),
             repositoryName: autoconfig.repositoryName,
         },
@@ -31,6 +31,7 @@ function serializeProtocole(protocole: A3sRepositoryProtocolDto): GenericJObject
 
     return {
         $: {
+            validateSSLCertificate: protocole.validateSSLCertificate ?? true,
             connectionTimeOut: protocole.connectionTimeOut,
             encryptionMode: null,
             login: protocole.login,
@@ -67,6 +68,7 @@ function serializeProtocole(protocole: A3sRepositoryProtocolDto): GenericJObject
                 "serialVersionUID": "-886357032287815203",
                 "flags": 2,
                 "fields": [
+                    bool("validateSSLCertificate"),
                     classField("java.lang.String", "connectionTimeOut"),
                     classField("fr.soe.a3s.constant.EncryptionMode", "encryptionMode"),
                     classField("java.lang.String", "login"),
@@ -81,4 +83,34 @@ function serializeProtocole(protocole: A3sRepositoryProtocolDto): GenericJObject
         },
 
     }
+}
+
+// fields in Java serialization order: primitives first, then objects, each sorted by name
+function serializeFavoriteServer(server: A3sFavoriteServerDto): GenericJObject {
+    return {
+        $: {
+            port: server.port,
+            selected: server.selected,
+            ipAddress: server.ipAddress,
+            modsetName: server.modsetName,
+            name: server.name,
+            password: server.password,
+            repositoryName: server.repositoryName,
+        },
+        $class: {
+            name: "fr.soe.a3s.domain.configration.FavoriteServer",
+            serialVersionUID: "4613236292596702132",
+            flags: 2,
+            fields: [
+                int("port"),
+                bool("selected"),
+                classField("java.lang.String", "ipAddress"),
+                classField("java.lang.String", "modsetName"),
+                classField("java.lang.String", "name"),
+                classField("java.lang.String", "password"),
+                classField("java.lang.String", "repositoryName"),
+            ],
+            superClass: null,
+        },
+    };
 }
