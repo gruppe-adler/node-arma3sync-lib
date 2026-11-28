@@ -61,3 +61,11 @@ describe(writeJavaObject.name, () => {
         expect(countOccurrences(buffer, 'some.Clazz')).toBe(2);
     });
 });
+
+describe(writeJavaObject.name + ' with oversized names', () => {
+    it('refuses class names longer than Java allows', () => {
+        const obj: GenericJObject = {$: {}, $class: {name: 'x'.repeat(0x10000), serialVersionUID: '1', flags: 2, fields: [], superClass: null}};
+
+        expect(() => writeJavaObject(obj)).toThrow('UTFDataFormatException');
+    });
+});

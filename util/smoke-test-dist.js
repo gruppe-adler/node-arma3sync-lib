@@ -37,7 +37,7 @@ async function main() {
     await zsyncmakeWithExecFile('/@mod/file.pbo', (file, args, cb) => { call = {file, args}; cb(null, '', ''); });
     assert.deepStrictEqual(call, {
         file: 'zsyncmake',
-        args: ['-eu', `${publicURL}/@mod/file.pbo`, '-o', `${repoPath}/@mod/file.pbo.zsync`, `${repoPath}/@mod/file.pbo`],
+        args: ['-Z', '-eu', `${publicURL}/@mod/file.pbo`, '-o', `${repoPath}/@mod/file.pbo.zsync`, `${repoPath}/@mod/file.pbo`],
     });
 
     fs.mkdirSync(path.join(repoPath, '@mod'));

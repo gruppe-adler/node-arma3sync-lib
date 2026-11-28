@@ -52,6 +52,14 @@ export class SyncTreeBranch {
         return new SyncTreeBranch('', '', false, branches, leaves);
     }
 
+    /**
+     * names of the addons in this tree, like ArmA3Sync determines them: the outermost folders marked as addon
+     * (addon folders inside an addon folder are not addons of their own)
+     */
+    public getAddonNames(): string[] {
+        return Object.values(this.branches).flatMap(branch => branch.isAddon ? [branch.name] : branch.getAddonNames());
+    }
+
     public toDto(): A3sSyncTreeDirectoryDto {
         return {
             list: [

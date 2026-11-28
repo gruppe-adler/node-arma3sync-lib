@@ -25,7 +25,8 @@ export class Changelogs implements A3sChangelogsDto {
         changelog.updatedAddons = diff.changedMods;
         changelog.revision = serverInfo.revision;
         changelog.buildDate = serverInfo.buildDate;
-        changelog.addons = diff.all;
+        // the addons of the new build, like ArmA3Sync (diff.all also has the deleted ones)
+        changelog.addons = diff.all.filter(addon => !diff.deletedMods.includes(addon));
         changelog.newAddons = diff.newMods;
         changelog.deletedAddons = diff.deletedMods;
         // the launcher uses this to tell whether a client that is behind has anything to download

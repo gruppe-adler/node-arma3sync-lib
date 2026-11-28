@@ -6,6 +6,7 @@ import {A3SServerInfo} from '../model/A3SServerInfo';
 import {A3sServerInfoDto} from '../model/A3sServerInfoDto';
 import {SyncTreeBranch} from '../model/SyncTreeBranch';
 import {SyncComparisonService} from './sync/SyncComparisonService';
+import {A3sEventsDto} from '../model/A3sEventsDto';
 
 interface BuildInfo {
     zsyncUpdateInfo: UpdateResult,
@@ -51,10 +52,12 @@ export class RepoBuildService {
             .setRepositoryContentUpdated(contentUpdated);
         const zsyncUpdateInfo = await this.zsyncGenerationService.update('', changedFiles);
         const changelogs = await this.a3sDirectory.getChangelogs();
+        const events = RepoBuildService.removeMissingAddons(await this.a3sDirectory.getEvents(), new Set(newSync.getAddonNames()));
 
         await Promise.all([
             this.a3sDirectory.setSync(newSync),
             this.a3sDirectory.setChangelogs(changelogs.addFromDiff(diff.mods, serverInfo.getDto())),
+            ...(events ? [this.a3sDirectory.setEvents(events)] : []),
         ]);
         // last: clients look at the revision in serverinfo first, so once they see the new one,
         // the matching sync and changelogs are already in place
@@ -64,6 +67,23 @@ export class RepoBuildService {
             syncUpdateInfo: newSync,
             serverInfo: serverInfo.getDto(),
         };
+    }
+
+    /**
+     * Like ArmA3Sync, events only keep addons that are still in the repository.
+     * @returns the updated events, or null if nothing had to be removed
+     */
+    private static removeMissingAddons(events: A3sEventsDto, addons: Set<string>): A3sEventsDto | null {
+        let changed = false;
+        const list = events.list.map(event => {
+            const addonNames = Object.fromEntries(Object.entries(event.addonNames).filter(([addon]) => addons.has(addon)));
+            if (Object.keys(addonNames).length === Object.keys(event.addonNames).length) {
+                return event;
+            }
+            changed = true;
+            return {...event, addonNames};
+        });
+        return changed ? {...events, list} : null;
     }
 
     public async initializeRepository(): Promise<void> {
