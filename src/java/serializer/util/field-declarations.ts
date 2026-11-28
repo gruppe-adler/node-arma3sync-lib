@@ -5,12 +5,6 @@ export const java = {
         String: function <T>(name: keyof T): IObjectFieldDeclaration<T> {
             return classField("java.lang.String", name);
         },
-        Boolean: function <T>(name: keyof T): IObjectFieldDeclaration<T> {
-            return classField("java.lang.Boolean", name);
-        },
-        Long: function <T>(name: keyof T): IObjectFieldDeclaration<T> {
-            return classField("java.lang.Long", name);
-        }
     },
     util: {
         List: function <T>(name: keyof T): IObjectFieldDeclaration<T> {
@@ -33,9 +27,6 @@ export const int = function<T> (name: keyof T): IPrimitiveFieldDeclaration<T> {
 };
 export const long = function<T> (name: keyof T): IPrimitiveFieldDeclaration<T> {
     return primitiveField("J", name);
-};
-export const float = function<T> (name: keyof T): IPrimitiveFieldDeclaration<T> {
-    return primitiveField("F", name);
 };
 
 export const classField = function<T> (classname: string, name: keyof T): IObjectFieldDeclaration<T> {

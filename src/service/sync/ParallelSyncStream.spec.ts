@@ -39,7 +39,7 @@ describe(ParallelSyncStream, () => {
     it('does not emit if given empty roots', (done) => {
         const stream = new ParallelSyncStream(emptyTree, emptyTree);
         let calls = 0;
-        stream.onLeaf((comparisonContext) => {
+        stream.onLeaf(() => {
             calls += 1;
         });
         stream.onEnd(() => {
@@ -53,7 +53,7 @@ describe(ParallelSyncStream, () => {
         const nodeCount = jest.fn();
         stream.onLeaf(nodeCount);
         stream.onEnd(() => {
-            expect(nodeCount).toBeCalledTimes(2);
+            expect(nodeCount).toHaveBeenCalledTimes(2);
 
             expect(nodeCount).toHaveBeenCalledWith({
                 a: deepTree.branches['@ace'].leaves['file.file'],
@@ -67,5 +67,29 @@ describe(ParallelSyncStream, () => {
             done();
         });
         stream.start();
+    });
+    it('emits each leaf once when both trees have it', (done) => {
+        const stream = new ParallelSyncStream(deepTree, deepTree);
+        const nodeCount = jest.fn();
+        stream.onLeaf(nodeCount);
+        stream.onEnd(() => {
+            expect(nodeCount).toHaveBeenCalledTimes(1);
+            expect(nodeCount).toHaveBeenCalledWith({
+                a: deepTree.branches['@ace'].leaves['file.file'],
+                b: deepTree.branches['@ace'].leaves['file.file'],
+            });
+            done();
+        });
+        stream.start();
+    });
+});
+
+describe(ParallelSyncStream.name + ' once started', () => {
+    it('does not accept new subscribers', () => {
+        const stream = new ParallelSyncStream(emptyTree, emptyTree);
+        stream.start();
+
+        expect(() => stream.onLeaf(() => {})).toThrow('cannot subscribe to running stream');
+        expect(() => stream.onEnd(() => {})).toThrow('cannot subscribe to running stream');
     });
 });

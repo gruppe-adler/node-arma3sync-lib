@@ -2,7 +2,7 @@ import {A3sSyncTreeLeafDto} from '../model/a3sSync';
 import {GenericJObject} from './serializer/interfaces';
 import {bool, classField, java, long} from './serializer/util/field-declarations';
 
-export const serializeA3sSyncTreeLeaf = function(dto: A3sSyncTreeLeafDto, serializedParent: GenericJObject): GenericJObject {
+export const serializeA3sSyncTreeLeaf = function(dto: A3sSyncTreeLeafDto, serializedParent?: GenericJObject): GenericJObject {
     const parentClassname = "fr.soe.a3s.domain.repository.SyncTreeDirectory";
     return {
         $: {

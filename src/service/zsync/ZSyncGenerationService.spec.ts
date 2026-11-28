@@ -1,8 +1,6 @@
 import {UpdateResult, ZSyncGenerationService} from './ZSyncGenerationService';
-import {readdirSync, statSync} from 'fs';
-import {ncp} from 'ncp';
-import {utimesSync, mkdirSync, writeFileSync} from 'fs';
-import {promisify} from 'util';
+import {readdirSync} from 'fs';
+import {utimesSync, mkdirSync, writeFileSync, promises as fsPromises} from 'fs';
 import {zsyncmake} from './zsyncmake';
 
 const stoneAge = new Date('1981-10-11');
@@ -11,7 +9,7 @@ const notOld = new Date('1996-12-30');
 
 async function prepareFixture(): Promise<string> {
     const tmp = `/tmp/${Math.random()}`;
-    await promisify(ncp)(__dirname + '/../../../resources/test/zsync-mock-fs', tmp);
+    await fsPromises.cp(__dirname + '/../../../resources/test/zsync-mock-fs', tmp, {recursive: true});
     utimesSync(`${tmp}/does-not-need-update`, stoneAge, stoneAge);
     utimesSync(`${tmp}/does-not-need-update.zsync`, stoneAge, stoneAge);
     utimesSync(`${tmp}/does-not-need-update2`, stoneAge, stoneAge);
@@ -26,7 +24,7 @@ async function prepareFixture(): Promise<string> {
 
 describe(ZSyncGenerationService.name, () => {
 
-    let args;
+    let args: IArguments[];
     beforeEach(() => {
         args = [];
     });
@@ -49,7 +47,7 @@ describe(ZSyncGenerationService.name, () => {
                 done();
             });
         });
-        it('fails when the command fails', (done) => {
+        it('fails when the command fails', async () => {
             let service = new ZSyncGenerationService(
                 'http://foo',
                 '/var/lib/foo',
@@ -58,18 +56,19 @@ describe(ZSyncGenerationService.name, () => {
                     return Promise.reject({stdout: ['aaaah'], stderr: []});
                 },
             );
-            service.writeSingle('/@mod/x.pbo').then(() => {
-                fail('bad!');
-                done();
-            }).catch((res) => {
-                expect(res.stdout.toString()).toEqual('aaaah');
-                done();
-            });
+            await expect(service.writeSingle('/@mod/x.pbo')).rejects.toEqual({stdout: ['aaaah'], stderr: []});
+        });
+        it('refuses paths that escape the repository', async () => {
+            const zsyncmake = jest.fn();
+            const service = new ZSyncGenerationService('http://foo', '/var/lib/foo', zsyncmake);
+
+            await expect(service.writeSingle('/@mod/../../etc/passwd')).rejects.toThrow('dont try to escape the repository');
+            expect(zsyncmake).not.toHaveBeenCalled();
         });
     });
     describe('clearAll', () => {
 
-        it('recursively deletes everything named *.zsync', async (done) => {
+        it('recursively deletes everything named *.zsync', async () => {
             const dir = await prepareFixture();
 
             let service = new ZSyncGenerationService(
@@ -86,15 +85,14 @@ describe(ZSyncGenerationService.name, () => {
             expect(readdirSync(`${dir}/foo`)).toEqual(['bar', 'missing']);
             expect(readdirSync(`${dir}/foo/bar`)).toEqual(['needs-update']);
 
-            done();
         });
     });
 
     describe('update', () => {
 
-        let service;
-        let dir;
-        beforeEach(async (done) => {
+        let service: ZSyncGenerationService;
+        let dir: string;
+        beforeEach(async () => {
             dir = await prepareFixture();
             service = new ZSyncGenerationService(
                 'http://foo',
@@ -104,33 +102,49 @@ describe(ZSyncGenerationService.name, () => {
                     return Promise.resolve({stdout: [], stderr: []});
                 },
             );
-            done();
         });
 
-        it('returns good create/update/delete/skip counts', async (done) => {
+        it('returns good create/update/delete/skip counts', async () => {
             const counts = await service.update();
             expect(counts).toEqual(new UpdateResult(1, 1, 1, 2));
-            done();
         });
-        it('updates files older than certain date', async (done) => {
+        it('updates files older than certain date', async () => {
             await service.update();
             expect(args[0]).toContain('/foo/bar/needs-update');
-            done();
         });
-        it('generates missing files', async (done) => {
+        it('generates missing files', async () => {
             await service.update();
             expect(args[1]).toContain('/foo/missing');
-            done();
 
         });
-        it('does *not* walk into the .a3s directory, because that would be stupid', async (done) => {
+        it('does *not* walk into the .a3s directory, because that would be stupid', async () => {
             mkdirSync(dir + '/.a3s');
             writeFileSync(dir + '/.a3s/autoconfig', 'foo content');
             await service.update();
             expect(args.every(argset => {
                 return argset[0].indexOf('.a3s') === -1;
             })).toBeTruthy();
-            done();
         });
+    });
+});
+
+describe(UpdateResult.name, () => {
+    it('adds up counts', () => {
+        expect(new UpdateResult(1, 2, 3, 4).add(new UpdateResult(10, 20, 30, 40))).toEqual(new UpdateResult(11, 22, 33, 44));
+    });
+
+    it('compares counts', () => {
+        expect(new UpdateResult(1, 2, 3, 4).equals(new UpdateResult(1, 2, 3, 4))).toBe(true);
+        expect(new UpdateResult(1, 2, 3, 4).equals(new UpdateResult(1, 2, 3, 5))).toBe(false);
+        expect(UpdateResult.Created.equals(new UpdateResult(1, 0, 0, 0))).toBe(true);
+    });
+});
+
+describe(ZSyncGenerationService.name + ' with the filesystem root as repo path', () => {
+    it.each(['', '/'])('refuses to clear or update %j', async (repoPath) => {
+        const service = new ZSyncGenerationService('http://foo', repoPath, jest.fn());
+
+        await expect(service.clear('')).rejects.toThrow('repo path is filesystem root');
+        await expect(service.update()).rejects.toThrow('repo path is filesystem root');
     });
 });

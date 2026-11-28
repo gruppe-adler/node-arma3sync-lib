@@ -1,7 +1,16 @@
 import {DummyLogger} from './util/DummyLogger';
-import {Logger} from './util/types';
+import {SHA1FileHasher} from './util/SHA1FileHasher';
+import {FileHasher, Logger} from './util/types';
 
-let globalLogger = new DummyLogger();
+let globalFileHasher: FileHasher = new SHA1FileHasher();
+export function setFileHasher(fileHasher: FileHasher): void {
+    globalFileHasher = fileHasher;
+}
+export function getFileHasher(): FileHasher {
+    return globalFileHasher;
+}
+
+let globalLogger: Logger = new DummyLogger();
 export function setLogger(logger: Logger): void {
     globalLogger = logger;
 }

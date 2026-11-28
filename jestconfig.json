@@ -5,9 +5,26 @@
   "transform": {
     "^.+\\.tsx?$": "ts-jest"
   },
-  "testEnvironment": "node",
   "moduleNameMapper": {
-    "src/(.*)": "<rootDir>/src/$1"
+    "^config$": "<rootDir>/util/jest-config-shim.js"
   },
-  "collectCoverage": true
+  "testEnvironment": "<rootDir>/util/jest-environment.js",
+  "collectCoverage": true,
+  "collectCoverageFrom": [
+    "src/**/*.ts",
+    "!src/**/*.spec.ts",
+    "!src/@types/**"
+  ],
+  "coveragePathIgnorePatterns": [
+    "/node_modules/",
+    "<rootDir>/util/"
+  ],
+  "coverageThreshold": {
+    "global": {
+      "statements": 98,
+      "branches": 95,
+      "functions": 98,
+      "lines": 98
+    }
+  }
 }

@@ -1,14 +1,28 @@
 {
   "compilerOptions": {
-    "module": "commonjs",
-    "target": "es5",
+    "target": "ES2022",
+    "lib": ["ES2022"],
+    "module": "node16",
+    "moduleResolution": "node16",
+    "types": ["node", "jest"],
+    "rootDir": "./src",
+    "outDir": "./dist",
     "declaration": true,
-    "outDir": "./dist"
+    // ts-jest transpiles per file; required for module node16 (ts-jest TS151002).
+    "isolatedModules": true,
+
+    "strict": true,
+
+    "noUnusedLocals": true,
+    "noUnusedParameters": true,
+    "noFallthroughCasesInSwitch": true,
+    "noImplicitOverride": true,
+    "forceConsistentCasingInFileNames": true,
+    // config 5's bundled CJS typings (types/lib/config.d.ts) fail TS1542 under
+    // module node16; the types themselves still resolve fine.
+    "skipLibCheck": true
   },
   "include": [
     "src/**/*"
-  ],
-  "exclude": [
-    "src/**/*.spec.ts"
   ]
 }

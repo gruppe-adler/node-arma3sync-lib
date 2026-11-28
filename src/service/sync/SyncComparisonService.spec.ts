@@ -9,11 +9,12 @@ import {
 import {ComparisonContext} from './ComparisonContext';
 import {SyncTreeLeaf} from '../../model/SyncTreeLeaf';
 import {SyncTreeBranch} from '../../model/SyncTreeBranch';
+import {ParallelSyncStream} from './ParallelSyncStream';
 
 const emptyTree = SyncTreeBranch.root({}, {});
 
 describe(SyncComparisonService.name, () => {
-    let service;
+    let service: SyncComparisonService;
 
     beforeEach(() => {
         service = new SyncComparisonService();
@@ -27,8 +28,8 @@ describe(SyncComparisonService.name, () => {
         it('returns return value of modDiff and fileDiff', async () => {
             const modDiffResult = new ModDiffResult([], [], [], []);
             const fileDiffResult = new FileDiffResult([], [], []);
-            service.modDiff = jest.fn(() => modDiffResult);
-            service.fileDiff = jest.fn(() => fileDiffResult);
+            service.modDiff = jest.fn(() => Promise.resolve(modDiffResult));
+            service.fileDiff = jest.fn(() => Promise.resolve(fileDiffResult));
             const result = await service.compare(emptyTree, emptyTree);
             expect(result.files).toBe(fileDiffResult);
             expect(result.mods).toBe(modDiffResult);
@@ -40,10 +41,10 @@ async function runDiffTest<T>(
     comparisonContexts: ComparisonContext[],
     expectations: (result: T) => void,
     done: () => void,
-    diffFunction: (ComparisonContext) => Promise<T>
+    diffFunction: (stream: ParallelSyncStream) => Promise<T>
 ) {
-    let modDiffCb: (comparisonContext: ComparisonContext) => void;
-    let modDiffEnd: () => void;
+    let modDiffCb!: (comparisonContext: ComparisonContext) => void;
+    let modDiffEnd!: () => void;
     const stream = {
         onLeaf: jest.fn((cb: (comparisonContext: ComparisonContext) => void) => {
             modDiffCb = cb;
@@ -75,7 +76,7 @@ async function runDiffTest<T>(
 
 describe(modDiff.name, () => {
 
-    it('recognizes removed mods', async (done) => {
+    it('recognizes removed mods', (done) => {
         runDiffTest(
             [{
                 a: new SyncTreeLeaf('x.file', '@ace', '/@ace/x.file', 'something', 42),
@@ -127,6 +128,42 @@ describe(modDiff.name, () => {
             expect(result.changedMods).toEqual(['@ace']);
             expect(result.newMods).toEqual([]);
             expect(result.deletedMods).toEqual([]);
+        }, done, modDiff);
+    });
+    it('properly handles existance of addons folder', (done) => {
+        runDiffTest([{
+            a: new SyncTreeLeaf('x.file', '@ace', '/@ace/x.file', 'something', 42),
+            b: new SyncTreeLeaf('x.file', '@ace', '/@ace/x.file', 'something', 42),
+        }], (result: ModDiffResult) => {
+            expect(result.changedMods).toEqual([]);
+            expect(result.newMods).toEqual([]);
+        }, done, modDiff);
+    });
+    it('properly handles lack of addons folder', (done) => {
+        runDiffTest([{
+            a: new SyncTreeLeaf('x.file', '', '/@ace/x.file', 'something', 42),
+            b: new SyncTreeLeaf('x.file', '', '/@ace/x.file', 'something', 42),
+        }], (result: ModDiffResult) => {
+            expect(result.changedMods).toEqual([]);
+            expect(result.newMods).toEqual([]);
+        }, done, modDiff);
+    });
+    it('properly handles addition of addons folder', (done) => {
+        runDiffTest([{
+            a: new SyncTreeLeaf('x.file', '', '/@ace/x.file', 'something', 42),
+            b: new SyncTreeLeaf('x.file', '@ace', '/@ace/x.file', 'something', 42),
+        }], (result: ModDiffResult) => {
+            expect(result.changedMods).toEqual([]);
+            expect(result.newMods).toEqual([]);
+        }, done, modDiff);
+    });
+    it('properly handles removal of addons folder', (done) => {
+        runDiffTest([{
+            a: new SyncTreeLeaf('x.file', '@ace', '/@ace/x.file', 'something', 42),
+            b: new SyncTreeLeaf('x.file', '', '/@ace/x.file', 'something', 42),
+        }], (result: ModDiffResult) => {
+            expect(result.changedMods).toEqual([]);
+            expect(result.newMods).toEqual([]);
         }, done, modDiff);
     });
     it('properly aggregates over lots of comparisons', (done) => {
@@ -223,5 +260,28 @@ describe(fileCount.name, () => {
             expect(result.totalCount.a).toBe(0);
             expect(result.totalCount.b).toBe(0);
         }, done, fileCount);
+    });
+});
+
+describe('diff consistency checks', () => {
+    function captureLeafCallback(diffFunction: (stream: ParallelSyncStream) => Promise<unknown>) {
+        let leafCb!: (comparisonContext: ComparisonContext) => void;
+        diffFunction({onLeaf: (cb: typeof leafCb) => { leafCb = cb; }, onEnd: () => {}} as unknown as ParallelSyncStream);
+        return leafCb;
+    }
+
+    it('modDiff throws when the same file belongs to different addons', () => {
+        const leafCb = captureLeafCallback(modDiff);
+
+        expect(() => leafCb({
+            a: new SyncTreeLeaf('file', '@a', '/@a/file', 'hash', 1),
+            b: new SyncTreeLeaf('file', '@b', '/@a/file', 'hash', 1),
+        })).toThrow('both files should belong to the same addon');
+    });
+
+    it('fileDiff throws when neither side has the file', () => {
+        const leafCb = captureLeafCallback(fileDiff);
+
+        expect(() => leafCb({a: null, b: null})).toThrow('are you kidding me?');
     });
 });

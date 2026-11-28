@@ -1,29 +1,38 @@
 {
   "name": "arma3sync-lib",
-  "version": "1.0.0",
+  "version": "1.1.1",
   "description": "",
   "types": "dist/index.d.ts",
   "main": "dist/index.js",
   "scripts": {
     "test": "jest --config jestconfig.json",
-    "build": "jest --config jestconfig.json && node_modules/.bin/tsc && cp -r src/@types dist/"
+    "build": "jest --config jestconfig.json && tsc -p tsconfig.build.json && cp -r src/@types dist/",
+    "test:dist": "node util/smoke-test-dist.js",
+    "prepublishOnly": "npm run build && npm run test:dist"
   },
   "dependencies": {
-    "@types/config": "0.0.37",
-    "@types/node": "14",
-    "config": "3",
+    "@types/node": "^22.20.7",
+    "config": "^5.0.1",
     "java.io": "2"
   },
   "keywords": [],
   "author": "",
   "license": "ISC",
   "devDependencies": {
-    "@types/jest": "26",
-    "@types/ncp": "2",
-    "jest": "26",
-    "ncp": "2",
-    "ts-jest": "26",
-    "codecov": "3",
-    "typescript": "4"
+    "@types/jest": "^30.0.0",
+    "jest": "^30.5.2",
+    "jest-environment-node": "^30.5.2",
+    "ts-jest": "^29.4.15",
+    "typescript": "^6.0.3"
+  },
+  "files": [
+    "dist"
+  ],
+  "engines": {
+    "node": ">=22.12"
+  },
+  "overrides": {
+    "glob": "^14.0.6",
+    "minimatch": "^11.0.9"
   }
 }

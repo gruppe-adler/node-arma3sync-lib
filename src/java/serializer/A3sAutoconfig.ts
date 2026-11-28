@@ -6,7 +6,7 @@ import {GenericJObject} from './interfaces';
 export function serializeA3sAutoconfig(autoconfig: A3sAutoconfigDto): GenericJObject {
     return {
         $: {
-            favoriteServers: serializers.util.ArrayList(autoconfig.favoriteServers, x => {throw new Error('not supported');}),
+            favoriteServers: serializers.util.ArrayList(autoconfig.favoriteServers, () => {throw new Error('not supported');}),
             protocole: serializeProtocole(autoconfig.protocole),
             repositoryName: autoconfig.repositoryName,
         },
@@ -36,9 +36,9 @@ function serializeProtocole(protocole: A3sRepositoryProtocolDto): GenericJObject
             login: protocole.login,
             password: protocole.password,
             port: protocole.port,
-            protocolType: { // TODO what is this shit. hardcode HTTP for now.
+            protocolType: {
                 "$": {
-                    "name": "HTTP"
+                    "name": protocole.protocolType.name
                 },
                 "$class": {
                     "name": "fr.soe.a3s.constant.ProtocolType",

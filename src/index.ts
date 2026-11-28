@@ -2,10 +2,10 @@ import {ZSyncGenerationService} from './service/zsync/ZSyncGenerationService';
 import {zsyncmake} from './service/zsync/zsyncmake';
 import {SyncGenerationService} from './service/sync/SyncGenerationService';
 import {A3sDirectory} from './service/A3sDirectory';
-import * as config from 'config';
+import config = require('config');
 import {RepoBuildService} from './service/RepoBuildService';
 import {SyncComparisonService} from './service/sync/SyncComparisonService';
-export {setLogger} from './config';
+export {setFileHasher, setLogger} from './config';
 
 if (!config.has('arma3sync-lib.repoName')) {
     throw new Error('repoName not configured');
@@ -22,8 +22,11 @@ if (!config.has('arma3sync-lib.publicURL')) {
 }
 let publicURL = config.get<string>('arma3sync-lib.publicURL');
 
-export const zsyncGenerationService = new ZSyncGenerationService(publicURL, repoPath, zsyncmake);
-export const syncGenerationService = new SyncGenerationService(repoPath);
+let hashConcurrency = config.has('arma3sync-lib.hashConcurrency') ? config.get<number>('arma3sync-lib.hashConcurrency') : undefined;
+let zsyncConcurrency = config.has('arma3sync-lib.zsyncConcurrency') ? config.get<number>('arma3sync-lib.zsyncConcurrency') : undefined;
+
+export const zsyncGenerationService = new ZSyncGenerationService(publicURL, repoPath, zsyncmake, zsyncConcurrency);
+export const syncGenerationService = new SyncGenerationService(repoPath, hashConcurrency);
 export const a3sDirectory = new A3sDirectory(repoPath + '/.a3s');
 export const repoBuildService = new RepoBuildService(
     a3sDirectory,

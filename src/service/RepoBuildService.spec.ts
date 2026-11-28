@@ -31,11 +31,11 @@ describe(RepoBuildService.name, () => {
     });
 
     describe('update', () => {
-        it('uses zsyncservice to walk over everything', async (done) => {
+        it('uses zsyncservice to walk over everything', async () => {
             const a3sDirectory = {
                 getSync: jest.fn(() => Promise.resolve(new SyncTreeBranch('', '', false, {}, {}))),
                 setSync: jest.fn(() => Promise.resolve()),
-                getServerInfo: jest.fn(() => Promise.resolve(oldServerInfo)),
+                getServerInfo: jest.fn(() => Promise.resolve({...oldServerInfo})),
                 setServerInfo: jest.fn(() => Promise.resolve()),
                 getChangelogs: jest.fn(() => Promise.resolve(new Changelogs())),
                 setChangelogs: jest.fn(() => Promise.resolve()),
@@ -104,17 +104,114 @@ describe(RepoBuildService.name, () => {
             expect(newChangelog.updatedAddons).toEqual([]);
             expect(newChangelog.deletedAddons).toEqual([]);
 
-            done();
+        });
+
+        it('updates isAddon correctly when addons folder is added to mod', async () => {
+            const initialSyncTree: SyncTreeBranch = new SyncTreeBranch('', '', false, {
+                    '@empty' : new SyncTreeBranch('@empty', '/@empty', false, {}, {
+                        'empty.file': new SyncTreeLeaf('empty.file', '', '/@empty/empty.file', 'sha1', 1337)
+                    })
+                }, {});
+            const expectedSyncTree: SyncTreeBranch = new SyncTreeBranch('', '', false, {
+                    '@empty' : new SyncTreeBranch('@empty', '/@empty', true, {
+                        'addons': new SyncTreeBranch('addons', '/@empty/addons', false, {}, {})
+                    }, {
+                        'empty.file': new SyncTreeLeaf('empty.file', '@empty', '/@empty/empty.file', 'sha1', 1337)
+                    })
+                } ,{});
+
+            const a3sDirectory = {
+                getSync: jest.fn(() => Promise.resolve(initialSyncTree)),
+                setSync: jest.fn(() => Promise.resolve()),
+                getServerInfo: jest.fn(() => Promise.resolve({...oldServerInfo})),
+                setServerInfo: jest.fn(() => Promise.resolve()),
+                getChangelogs: jest.fn(() => Promise.resolve(new Changelogs())),
+                setChangelogs: jest.fn(() => Promise.resolve()),
+            };
+
+            const syncGenerationService = {
+                generateSync: jest.fn(() => Promise.resolve(expectedSyncTree))
+            };
+
+            const expectedZsyncResult = new UpdateResult(1, 3, 3, 7);
+            const zsyncGenerationService = {
+                update: jest.fn(() => Promise.resolve(expectedZsyncResult))
+            };
+            const syncComparisonService = new SyncComparisonService();
+
+            const repoBuildService = new RepoBuildService(
+                a3sDirectory as unknown as A3sDirectory,
+                syncGenerationService as unknown as SyncGenerationService,
+                zsyncGenerationService as unknown as ZSyncGenerationService,
+                syncComparisonService,
+                publicURL,
+                repoName,
+            );
+
+            await repoBuildService.update();
+
+            expect(a3sDirectory.setSync.mock.calls).toHaveLength(1);
+            expect(a3sDirectory.setSync.mock.calls[0]).toEqual([expectedSyncTree]);
+
+        });
+
+        it('updates isAddon correctly when addons folder is removed from mod', async () => {
+            const initialSyncTree: SyncTreeBranch = new SyncTreeBranch('', '', false, {
+                    '@empty' : new SyncTreeBranch('@empty', '/@empty', true, {
+                        'addons': new SyncTreeBranch('addons', '/@empty/addons', false, {}, {})
+                    }, {
+                        'empty.file': new SyncTreeLeaf('empty.file', '@empty', '/@empty/empty.file', 'sha1', 1337)
+                    })
+                } ,{});
+            const expectedSyncTree: SyncTreeBranch = new SyncTreeBranch('', '', false, {
+                    '@empty' : new SyncTreeBranch('@empty', '/@empty', false, {}, {
+                        'empty.file': new SyncTreeLeaf('empty.file', '', '/@empty/empty.file', 'sha1', 1337)
+                    })
+                }, {});
+
+            const a3sDirectory = {
+                getSync: jest.fn(() => Promise.resolve(initialSyncTree)),
+                setSync: jest.fn(() => Promise.resolve()),
+                getServerInfo: jest.fn(() => Promise.resolve({...oldServerInfo})),
+                setServerInfo: jest.fn(() => Promise.resolve()),
+                getChangelogs: jest.fn(() => Promise.resolve(new Changelogs())),
+                setChangelogs: jest.fn(() => Promise.resolve()),
+            };
+
+            const syncGenerationService = {
+                generateSync: jest.fn(() => Promise.resolve(expectedSyncTree))
+            };
+
+            const expectedZsyncResult = new UpdateResult(1, 3, 3, 7);
+            const zsyncGenerationService = {
+                update: jest.fn(() => Promise.resolve(expectedZsyncResult))
+            };
+            const syncComparisonService = new SyncComparisonService();
+
+            const repoBuildService = new RepoBuildService(
+                a3sDirectory as unknown as A3sDirectory,
+                syncGenerationService as unknown as SyncGenerationService,
+                zsyncGenerationService as unknown as ZSyncGenerationService,
+                syncComparisonService,
+                publicURL,
+                repoName,
+            );
+
+            await repoBuildService.update();
+
+            expect(a3sDirectory.setSync.mock.calls).toHaveLength(1);
+            expect(a3sDirectory.setSync.mock.calls[0]).toEqual([expectedSyncTree]);
+
         });
     });
 
     describe('initializeRepository', () => {
-        it('creates all the repo files', async (done) => {
+        it('creates all the repo files', async () => {
             const a3sDirectory = {
                 setRawSync: jest.fn(() => Promise.resolve()),
-                getServerInfo: jest.fn(() => Promise.resolve(oldServerInfo)),
+                getServerInfo: jest.fn(() => Promise.resolve({...oldServerInfo})),
                 setServerInfo: jest.fn(() => Promise.resolve()),
-                setAutoconfig: jest.fn(() => Promise.resolve()),
+                setAutoconfig: jest.fn((_args) => Promise.resolve()),
                 setEvents: jest.fn(() => Promise.resolve()),
                 setChangelogs: jest.fn(() => Promise.resolve()),
             };
@@ -148,7 +245,94 @@ describe(RepoBuildService.name, () => {
             expect(serverInfo.totalFilesSize).toBe(0);
             expect(serverInfo.numberOfFiles).toBe(0);
 
-            done();
+            expect(a3sDirectory.setAutoconfig.mock.calls).toHaveLength(1);
+
+            const { protocole } = a3sDirectory.setAutoconfig.mock.calls[0][0];
+            expect(protocole.port).toBe('80');
+            expect(protocole.url).toBe('foo');
+
+            const { protocolType } = protocole;
+            expect(protocolType.defaultPort).toBe('80');
+            expect(protocolType.description).toBe('HTTP');
+            expect(protocolType.name).toBe('HTTP');
+            expect(protocolType.prompt).toBe('http://');
+
         });
+
+        it('supports HTTPS', async () => {
+            const publicURL = 'https://foo'
+
+            const a3sDirectory = {
+                setRawSync: jest.fn(() => Promise.resolve()),
+                getServerInfo: jest.fn(() => Promise.resolve({...oldServerInfo})),
+                setServerInfo: jest.fn(() => Promise.resolve()),
+                setAutoconfig: jest.fn((_args) => Promise.resolve()),
+                setEvents: jest.fn(() => Promise.resolve()),
+                setChangelogs: jest.fn(() => Promise.resolve()),
+            };
+            const zsyncGenerationService = {};
+            const syncGenerationService = {};
+            const syncComparisonService = new SyncComparisonService();
+
+            const repoBuildService = new RepoBuildService(a3sDirectory as unknown as A3sDirectory,
+                syncGenerationService as unknown as SyncGenerationService,
+                zsyncGenerationService as unknown as ZSyncGenerationService,
+                syncComparisonService as SyncComparisonService,
+                publicURL,
+                repoName,
+            );
+            await repoBuildService.initializeRepository();
+
+            expect(a3sDirectory.setAutoconfig.mock.calls).toHaveLength(1);
+
+            const { protocole } = a3sDirectory.setAutoconfig.mock.calls[0][0];
+            expect(protocole.port).toBe('443');
+            expect(protocole.url).toBe('foo');
+
+            const { protocolType } = protocole;
+            expect(protocolType.defaultPort).toBe('443');
+            expect(protocolType.description).toBe('HTTPS');
+            expect(protocolType.name).toBe('HTTPS');
+            expect(protocolType.prompt).toBe('https://');
+
+        })
+    });
+});
+
+describe(RepoBuildService.name + '.initializeRepository URL handling', () => {
+    function createService(url: string) {
+        const a3sDirectory = {
+            setRawSync: jest.fn(() => Promise.resolve()),
+            setServerInfo: jest.fn(() => Promise.resolve()),
+            setAutoconfig: jest.fn((_args) => Promise.resolve()),
+            setEvents: jest.fn(() => Promise.resolve()),
+            setChangelogs: jest.fn(() => Promise.resolve()),
+        };
+        const service = new RepoBuildService(
+            a3sDirectory as unknown as A3sDirectory,
+            {} as SyncGenerationService,
+            {} as ZSyncGenerationService,
+            new SyncComparisonService(),
+            url,
+            repoName,
+        );
+        return {service, a3sDirectory};
+    }
+
+    it('rejects URLs it cannot parse', async () => {
+        await expect(createService('not a url').service.initializeRepository()).rejects.toThrow('could not get proper URL from config');
+    });
+
+    it('rejects protocols other than HTTP and HTTPS', async () => {
+        await expect(createService('ftp://foo').service.initializeRepository()).rejects.toThrow('support protocols other than HTTP and HTTPS');
+    });
+
+    it('uses an explicit port and keeps the path', async () => {
+        const {service, a3sDirectory} = createService('https://foo:8443/mods');
+        await service.initializeRepository();
+
+        const {protocole} = a3sDirectory.setAutoconfig.mock.calls[0][0];
+        expect(protocole.port).toBe('8443');
+        expect(protocole.url).toBe('foo/mods');
     });
 });

@@ -1,10 +1,10 @@
-![tests](https://img.shields.io/github/workflow/status/gruppe-adler/node-arma3sync-lib/Node%20CI?label=tests)
-[![codecov](https://codecov.io/gh/gruppe-adler/node-arma3sync-lib/branch/add-cc/graph/badge.svg)](https://codecov.io/gh/gruppe-adler/node-arma3sync-lib)
+[![tests](https://github.com/gruppe-adler/node-arma3sync-lib/actions/workflows/nodejs.yml/badge.svg)](https://github.com/gruppe-adler/node-arma3sync-lib/actions/workflows/nodejs.yml)
+[![codecov](https://codecov.io/gh/gruppe-adler/node-arma3sync-lib/branch/master/graph/badge.svg)](https://codecov.io/gh/gruppe-adler/node-arma3sync-lib)
 
 
 # node-arma3sync-lib
 
-Read and write Arma3Sync `.a3s` config data using JavaScript.
+Read and write [Arma3Sync](svn://www.sonsofexiled.fr/repository/ArmA3Sync/trunk) `.a3s` config data using JavaScript.
 
 ```ts
 const a3s = new A3sDirectory('/my/repo/path/.a3s/')
@@ -21,7 +21,9 @@ Currently uses [config](https://www.npmjs.com/package/config) and expects this c
   "arma3sync-lib": {
     "publicURL": "", // public repository URL, ex. `http://mods.my-clan.com/`
     "repoName": "", // repository name
-    "repoPath": "" // file path to the repository, ex. `/var/lib/a3s/mods`
+    "repoPath": "", // file path to the repository, ex. `/var/lib/a3s/mods`
+    "hashConcurrency": 4, // optional: max number of files hashed at the same time, defaults to UV_THREADPOOL_SIZE, or 4 if unset
+    "zsyncConcurrency": 8 // optional: max number of parallel zsyncmake processes, defaults to number of CPUs
   }
 }
 ```

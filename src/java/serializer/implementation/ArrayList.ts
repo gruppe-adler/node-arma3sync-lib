@@ -1,6 +1,6 @@
 import {GenericJObject} from '../interfaces';
 
-export const ArrayList = function <T>(arr: T[], valueCallback: (v) => GenericJObject): GenericJObject {
+export const ArrayList = function <T>(arr: T[], valueCallback: (v: T) => GenericJObject | string): GenericJObject {
     return {
         $: {
             capacity: arr.length,

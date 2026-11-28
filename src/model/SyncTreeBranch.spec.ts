@@ -44,3 +44,17 @@ describe(SyncTreeBranch.name, () => {
         });
     })
 });
+
+describe(SyncTreeBranch.fromSyncTreeRoot.name, () => {
+    it('creates a nameless, non-addon root with branches and leaves', () => {
+        const root = SyncTreeBranch.fromSyncTreeRoot({...exampleTree, name: 'racine', markAsAddon: false});
+
+        expect(root.name).toBe('');
+        expect(root.path).toBe('');
+        expect(root.isAddon).toBe(false);
+        expect(Object.keys(root.branches)).toEqual(['addons']);
+        expect(Object.keys(root.leaves)).toEqual(['bar']);
+        expect(root.leaves['bar'].path).toBe('/bar');
+        expect(root.leaves['bar'].addon).toBe('');
+    });
+});

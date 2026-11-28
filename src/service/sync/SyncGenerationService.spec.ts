@@ -1,6 +1,7 @@
 import {SyncGenerationService} from './SyncGenerationService';
 import {readFileSync, unlinkSync, symlinkSync} from 'fs';
 import {SyncTreeBranch} from '../../model/SyncTreeBranch';
+import {getLogger, setLogger} from '../../config';
 
 const a3sExampleModsDir = __dirname + '/../../../resources/test/repo';
 const testSyncJsonFile = __dirname + '/../../../resources/test/sync-deserialized.json';
@@ -10,7 +11,7 @@ describe(SyncGenerationService.name, () => {
     describe('generateSync', function () {
         const service = new SyncGenerationService(a3sExampleModsDir);
         const generatingSync = service.generateSync();
-        it('walks the directory tree', async (done) => {
+        it('walks the directory tree', async () => {
             const sync = await generatingSync;
 
             expect(sync).toBeTruthy();
@@ -23,9 +24,8 @@ describe(SyncGenerationService.name, () => {
             const addons = tfar.branches['addons'] as SyncTreeBranch;
             expect(addons).toBeInstanceOf(SyncTreeBranch);
             expect(addons.isAddon).toBe(false);
-            done();
         });
-        it('follows symlinks!', async (done) => {
+        it('follows symlinks!', async () => {
             const sync = await generatingSync;
 
             expect(sync).toBeTruthy();
@@ -33,17 +33,15 @@ describe(SyncGenerationService.name, () => {
             expect(sync.branches['@symlinkedMod'].name).toBe('@symlinkedMod');
             expect(sync.branches['@symlinkedMod'].isAddon).toBe(true);
             expect(sync.branches['@symlinkedMod'].branches['addons'].name).toBe('addons');
-            done();
         });
-        it('follows symlinks and correctly sha1s an empty file to "0" (yeah thats stupid)', async (done) => {
+        it('follows symlinks and correctly sha1s an empty file to "0" (yeah thats stupid)', async () => {
             const sync = await generatingSync;
 
             expect(sync).toBeTruthy();
             expect(sync.branches['@symlinkedMod'].name).toBe('@symlinkedMod');
             expect(sync.branches['@symlinkedMod'].branches['addons'].leaves['foo'].sha1).toBe("0");
-            done();
         });
-        it('lists & checksums files', async (done) => {
+        it('lists & checksums files', async () => {
             const sync: SyncTreeBranch = await generatingSync;
             const addons = sync.branches['@tfar_autoswitch'].branches['addons'];
             expect(addons).toBeInstanceOf(SyncTreeBranch);
@@ -54,21 +52,18 @@ describe(SyncGenerationService.name, () => {
             expect(modCpp.size).toBe(192);
             expect(modCpp.sha1).toBe("fbfdc8d4006332b93c0a1bc913f96346919ea576");
 
-            done();
         });
-        it('perfectly reproduces the test file', async (done) => {
+        it('perfectly reproduces the test file', async () => {
             const sync = await generatingSync;
             expect(sync).toEqual(SyncTreeBranch.fromSyncTreeRoot(exampleSync));
-            done();
         });
-        it('declares an empty file to have a sha1 of "0" (yes thats how Arma3Sync does it)', async (done) => {
+        it('declares an empty file to have a sha1 of "0" (yes thats how Arma3Sync does it)', async () => {
             const sync = await generatingSync;
             const tfar = sync.branches['@tfar_autoswitch'];
             const emptyFile = tfar.leaves['emptyFile.md'];
 
             expect(emptyFile.size).toBe(0);
             expect(emptyFile.sha1).toBe("0");
-            done();
         });
     });
     describe('generateSync#brokenLink', () => {
@@ -88,5 +83,63 @@ describe(SyncGenerationService.name, () => {
 
             expect(sync.branches['@doesNotExist']).toBeFalsy();
         });
+    });
+});
+
+describe(SyncGenerationService.name + ' errors', () => {
+    const defaultLogger = getLogger();
+
+    afterEach(() => {
+        setLogger(defaultLogger);
+    });
+
+    it('requires partial sync paths to start with a slash', () => {
+        const service = new SyncGenerationService(a3sExampleModsDir);
+
+        expect(() => service.generatePartialSync('@tfar_autoswitch')).toThrow('subdir needs to be absolute');
+    });
+
+    it('logs and rejects when a directory cannot be read', async () => {
+        const logger = {debug: jest.fn(), info: jest.fn(), warn: jest.fn(), error: jest.fn()};
+        setLogger(logger);
+        const service = new SyncGenerationService(a3sExampleModsDir);
+
+        await expect(service.generatePartialSync('/does-not-exist')).rejects.toMatchObject({code: 'ENOENT'});
+        expect(logger.error).toHaveBeenCalledWith(expect.stringContaining('ENOENT'));
+    });
+});
+
+describe('defaultHashConcurrency', () => {
+    const original = process.env.UV_THREADPOOL_SIZE;
+
+    afterEach(() => {
+        if (original === undefined) {
+            delete process.env.UV_THREADPOOL_SIZE;
+        } else {
+            process.env.UV_THREADPOOL_SIZE = original;
+        }
+    });
+
+    function loadDefault(): number {
+        let value: number | undefined;
+        jest.isolateModules(() => {
+            value = require('./SyncGenerationService').defaultHashConcurrency;
+        });
+        return value!;
+    }
+
+    it.each([
+        [undefined, 4],
+        ['8', 8],
+        ['0', 4],
+        ['not a number', 4],
+    ])('is %j -> %i', (uvThreadpoolSize, expected) => {
+        if (uvThreadpoolSize === undefined) {
+            delete process.env.UV_THREADPOOL_SIZE;
+        } else {
+            process.env.UV_THREADPOOL_SIZE = uvThreadpoolSize;
+        }
+
+        expect(loadDefault()).toBe(expected);
     });
 });

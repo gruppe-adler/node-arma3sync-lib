@@ -30,7 +30,7 @@ export class ParallelSyncStream {
         this.emitter.emit('end');
     }
 
-    private walk(a: SyncTreeNode|null, b: SyncTreeNode|null): void {
+    private walk(a: SyncTreeNode|undefined, b: SyncTreeNode|undefined): void {
         if (a instanceof SyncTreeLeaf || b instanceof SyncTreeLeaf) {
             this.emitter.emit('leaf', {
                 a: a instanceof SyncTreeLeaf ? a : null,
@@ -45,17 +45,18 @@ export class ParallelSyncStream {
         });
     }
 
-    private static getElementByName(node: SyncTreeNode, name: string): SyncTreeNode|null {
+    private static getElementByName(node: SyncTreeNode|undefined, name: string): SyncTreeNode|undefined {
         if (node instanceof SyncTreeBranch) {
-            return node.branches[name] || node.leaves[name] || null;
+            return node.branches[name] || node.leaves[name];
         }
-        return null;
+        return undefined;
     }
 
     private getSubnodeIntersection(a: SyncTreeNode|undefined, b: SyncTreeNode|undefined): string[] {
         const namesInA = (a instanceof SyncTreeBranch) ? Object.keys(a.branches).concat(Object.keys(a.leaves)) : [];
         const namesInB = (b instanceof SyncTreeBranch) ? Object.keys(b.branches).concat(Object.keys(b.leaves)) : [];
+        const namesInASet = new Set(namesInA);
 
-        return namesInB.filter(nameInB => namesInA.indexOf(nameInB) === -1).concat(namesInA);
+        return namesInB.filter(nameInB => !namesInASet.has(nameInB)).concat(namesInA);
     }
 }
