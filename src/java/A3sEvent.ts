@@ -8,7 +8,8 @@ export const a3sEventSerialize: Serializer<A3sEventDto> = function(dto: A3sEvent
             addonNames: serializers.util.HashMap(dto.addonNames, (v) => serializers.boolean(v)),
             description: dto.description,
             name: dto.name,
-            userconfigFolderNames: serializers.util.HashMap({}, (v) => v),
+            // older ArmA3Sync versions may have written null here
+            userconfigFolderNames: serializers.util.HashMap(dto.userconfigFolderNames ?? {}, (v) => serializers.boolean(v)),
         },
         $class: {
             'fields': [{

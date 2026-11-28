@@ -1,4 +1,4 @@
-import {Changelogs} from './Changelogs';
+import {Changelogs, maxChangelogs} from './Changelogs';
 import {Changelog} from './Changelog';
 import {ModDiffResult} from '../service/sync/SyncComparisonService';
 
@@ -27,6 +27,17 @@ describe(Changelogs.name, () => {
 
         expect(changelogs.add(changelog)).toBe(changelogs);
         expect(changelogs.list).toEqual([changelog]);
+    });
+
+    it('keeps only the changelogs of the last 10 builds, like ArmA3Sync', () => {
+        const old = Array.from({length: 12}, (_, revision) => Object.assign(new Changelog(), {revision}));
+        const changelogs = new Changelogs(old).addFromDiff(
+            new ModDiffResult([], [], [], []),
+            {revision: 12, buildDate, repositoryContentUpdated: false} as any,
+        );
+
+        expect(maxChangelogs).toBe(10);
+        expect(changelogs.list.map(changelog => changelog.revision)).toEqual([3, 4, 5, 6, 7, 8, 9, 10, 11, 12]);
     });
 
     it.each([

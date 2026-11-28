@@ -3,6 +3,9 @@ import {Changelog} from './Changelog';
 import {ModDiffResult} from '../service/sync/SyncComparisonService';
 import {A3sServerInfoDto} from './A3sServerInfoDto';
 
+/** ArmA3Sync keeps the changelogs of the last 10 builds */
+export const maxChangelogs = 10;
+
 export class Changelogs implements A3sChangelogsDto {
     constructor(
         public list: Changelog[] = []
@@ -29,6 +32,9 @@ export class Changelogs implements A3sChangelogsDto {
         changelog.contentUpdated = serverInfo.repositoryContentUpdated;
 
         this.list.push(changelog);
+        if (this.list.length > maxChangelogs) {
+            this.list.splice(0, this.list.length - maxChangelogs);
+        }
 
         return this;
     }

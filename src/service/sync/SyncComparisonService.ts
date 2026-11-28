@@ -62,23 +62,20 @@ export function modDiff(comparisonStream: ParallelSyncStream): Promise<ModDiffRe
     comparisonStream.onLeaf((comparisonContext: ComparisonContext) => {
         const a = comparisonContext.a;
         const b = comparisonContext.b;
-        if (a && b && a.addon && b.addon && (a.addon !== b.addon)) {
-            throw new Error('something is wrong here, both files should belong to the same addon!');
-        }
-        const addon = (a && a.addon) || (b && b.addon);
-        if (!addon) {
-            return;
-        }
-        allMods.add(addon);
-        if (a) {
-            aMods.add(addon);
-        }
-        if (b) {
-            bMods.add(addon);
-        }
-        // at least one of a, b is set (addon is non-empty)
-        if (!a || !b || a.sha1 !== b.sha1) {
-            changedMods.add(addon);
+        const aAddon = a?.addon || '';
+        const bAddon = b?.addon || '';
+        // a file can move to another addon without moving on disk, when a folder above it gains or loses
+        // an "addons" folder. Then it counts as removed from the one and added to the other.
+        const changed = !a || !b || a.sha1 !== b.sha1 || aAddon !== bAddon;
+        for (const [addon, mods] of [[aAddon, aMods], [bAddon, bMods]] as const) {
+            if (!addon) {
+                continue;
+            }
+            allMods.add(addon);
+            mods.add(addon);
+            if (changed) {
+                changedMods.add(addon);
+            }
         }
     });
     return new Promise(resolve => {

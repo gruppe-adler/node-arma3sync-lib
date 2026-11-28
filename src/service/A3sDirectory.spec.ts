@@ -194,6 +194,28 @@ describe(A3sDirectory.name + ' (writing to a fresh directory)', () => {
         expect(existsSync(a3sPath)).toBe(true);
     });
 
+    it('setEvents keeps addon and userconfig folder names', async () => {
+        const events: A3sEventsDto = {list: [{
+            name: 'training',
+            description: 'tuesday',
+            addonNames: {'@ace': true, '@cba': false},
+            userconfigFolderNames: {'ace': true, 'tfar': false},
+        }]};
+        const directory = new A3sDirectory(a3sPath);
+
+        await directory.setEvents(events);
+
+        expect(await directory.getEvents()).toEqual(events);
+    });
+
+    it('setEvents writes missing userconfig folder names as empty', async () => {
+        const directory = new A3sDirectory(a3sPath);
+
+        await directory.setEvents({list: [{name: 'x', description: '', addonNames: {}, userconfigFolderNames: null as any}]});
+
+        expect((await directory.getEvents()).list[0].userconfigFolderNames).toEqual({});
+    });
+
     it('setSync writes a sync tree that getSync reads back', async () => {
         const sync = SyncTreeBranch.fromSyncTreeRoot(getExampleSync());
         const directory = new A3sDirectory(a3sPath);
