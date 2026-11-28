@@ -158,6 +158,29 @@ describe(SyncGenerationService.name + ' with an addon folder inside an addon', (
     });
 });
 
+describe(SyncGenerationService.name + ' file selection', () => {
+    it('lists files like ArmA3Sync does', async () => {
+        const repo = mkdtempSync(join(tmpdir(), 'a3s-files-'));
+        const files = [
+            '@mod/addons/constructor', '@mod/addons/__proto__', '@mod/addons/x.pbo',
+            '@mod/addons/x.pbo.zip', '@mod/addons/x.pbo.zsync', '@mod/addons/y.zsync.bak',
+            '@mod/z.a3s.profile', '@mod/foo.a3s/inside.pbo',
+        ];
+        for (const file of files) {
+            mkdirSync(dirname(join(repo, file)), {recursive: true});
+            writeFileSync(join(repo, file), file);
+        }
+
+        const sync = await new SyncGenerationService(repo).generateSync();
+        const mod = sync.branches['@mod'];
+
+        expect(Object.keys(mod.branches['addons'].leaves).sort()).toEqual(['__proto__', 'constructor', 'x.pbo']);
+        expect(Object.keys(mod.leaves)).toEqual([]);
+        expect(Object.keys(mod.branches)).toEqual(['addons']);
+        expect(mod.branches['addons'].leaves['__proto__'].path).toBe('/@mod/addons/__proto__');
+    });
+});
+
 describe(SyncGenerationService.name + ' errors', () => {
     const defaultLogger = getLogger();
 

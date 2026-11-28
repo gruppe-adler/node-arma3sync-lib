@@ -54,9 +54,11 @@ export class RepoBuildService {
 
         await Promise.all([
             this.a3sDirectory.setSync(newSync),
-            this.a3sDirectory.setServerInfo(serverInfo.getDto()),
             this.a3sDirectory.setChangelogs(changelogs.addFromDiff(diff.mods, serverInfo.getDto())),
         ]);
+        // last: clients look at the revision in serverinfo first, so once they see the new one,
+        // the matching sync and changelogs are already in place
+        await this.a3sDirectory.setServerInfo(serverInfo.getDto());
         return {
             zsyncUpdateInfo: zsyncUpdateInfo,
             syncUpdateInfo: newSync,

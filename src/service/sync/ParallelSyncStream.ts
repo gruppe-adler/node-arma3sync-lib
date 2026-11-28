@@ -46,8 +46,14 @@ export class ParallelSyncStream {
     }
 
     private static getElementByName(node: SyncTreeNode|undefined, name: string): SyncTreeNode|undefined {
+        // own properties only: a file named "constructor" must not find Object.prototype.constructor
         if (node instanceof SyncTreeBranch) {
-            return node.branches[name] || node.leaves[name];
+            if (Object.hasOwn(node.branches, name)) {
+                return node.branches[name];
+            }
+            if (Object.hasOwn(node.leaves, name)) {
+                return node.leaves[name];
+            }
         }
         return undefined;
     }

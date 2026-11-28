@@ -110,6 +110,33 @@ describe(RepoBuildService.name, () => {
 
         });
 
+        it('writes serverinfo only after sync and changelogs are written', async () => {
+            const written: string[] = [];
+            const write = (name: string) => jest.fn(async () => {
+                await new Promise(resolve => setTimeout(resolve, 10));
+                written.push(name);
+            });
+            const a3sDirectory = {
+                getSync: jest.fn(() => Promise.resolve(SyncTreeBranch.root({}, {}))),
+                setSync: write('sync'),
+                getServerInfo: jest.fn(() => Promise.resolve({...oldServerInfo})),
+                setServerInfo: jest.fn(async () => { written.push('serverinfo'); }),
+                getChangelogs: jest.fn(() => Promise.resolve(new Changelogs())),
+                setChangelogs: write('changelogs'),
+            };
+            await new RepoBuildService(
+                a3sDirectory as unknown as A3sDirectory,
+                {generateSync: () => Promise.resolve(SyncTreeBranch.root({}, {}))} as unknown as SyncGenerationService,
+                {update: () => Promise.resolve(new UpdateResult())} as unknown as ZSyncGenerationService,
+                new SyncComparisonService(),
+                publicURL,
+                repoName,
+            ).update();
+
+            expect(written).toHaveLength(3);
+            expect(written[2]).toBe('serverinfo');
+        });
+
         describe('content updated flag', () => {
             const leaf = (name: string, sha1: string) => new SyncTreeLeaf(name, '', `/${name}`, sha1, 1);
             const tree = (...leaves: SyncTreeLeaf[]) => SyncTreeBranch.root({}, Object.fromEntries(leaves.map(l => [l.name, l])));

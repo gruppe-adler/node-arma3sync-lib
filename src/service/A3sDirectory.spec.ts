@@ -1,4 +1,4 @@
-import {existsSync, mkdtempSync} from 'fs';
+import {existsSync, mkdirSync, mkdtempSync, readdirSync, writeFileSync} from 'fs';
 import {tmpdir} from 'os';
 import {readFileSync} from 'fs';
 import {A3sSyncTreeDirectoryDto, stripCircularReferences} from '../model/a3sSync';
@@ -214,6 +214,25 @@ describe(A3sDirectory.name + ' (writing to a fresh directory)', () => {
         await directory.setEvents({list: [{name: 'x', description: '', addonNames: {}, userconfigFolderNames: null as any}]});
 
         expect((await directory.getEvents()).list[0].userconfigFolderNames).toEqual({});
+    });
+
+    it('leaves no temporary files behind', async () => {
+        const directory = new A3sDirectory(a3sPath);
+
+        await directory.setEvents({list: []});
+        await directory.setEvents({list: []});
+
+        expect(readdirSync(a3sPath)).toEqual(['events']);
+    });
+
+    it('removes the temporary file and rejects when the file cannot be replaced', async () => {
+        const directory = new A3sDirectory(a3sPath);
+        // a non-empty directory where the file should go: rename fails on every platform
+        mkdirSync(`${a3sPath}/events`);
+        writeFileSync(`${a3sPath}/events/blocker`, '');
+
+        await expect(directory.setEvents({list: []})).rejects.toThrow();
+        expect(readdirSync(a3sPath)).toEqual(['events']);
     });
 
     it('setSync writes a sync tree that getSync reads back', async () => {

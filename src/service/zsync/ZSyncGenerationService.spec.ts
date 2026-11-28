@@ -166,6 +166,17 @@ describe(ZSyncGenerationService.name, () => {
             expect(counts).toEqual(new UpdateResult(1, 2, 1, 1));
             expect(args.map(argset => argset[0])).toContain('/does-not-need-update');
         });
+        it('creates zsync files only for files that are in the sync', async () => {
+            writeFileSync(`${dir}/foo/x.pbo.zip`, 'zip');
+            writeFileSync(`${dir}/foo/x.pbo.zip.zsync`, 'zsync');
+            writeFileSync(`${dir}/foo/y.zsync.bak`, 'backup');
+
+            const counts = await service.update();
+
+            expect(counts).toEqual(new UpdateResult(1, 1, 2, 2));
+            expect(args.map(argset => argset[0])).not.toEqual(expect.arrayContaining(['/foo/x.pbo.zip']));
+            expect(existsSync(`${dir}/foo/x.pbo.zip.zsync`)).toBe(false);
+        });
         it('follows symlinked directories and files', async () => {
             mkdirSync(`${dir}-target/addons`, {recursive: true});
             writeFileSync(`${dir}-target/addons/l.pbo`, 'l');

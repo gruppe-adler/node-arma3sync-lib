@@ -2,7 +2,7 @@ import {Path} from '../../util/aliases';
 import {stat, unlink} from 'fs/promises';
 import {cpus} from 'os';
 import {createLimiter, Limiter} from '../../util/limit';
-import {escapesRepository, listDirectory} from '../../util/fs';
+import {escapesRepository, isExcludedDirectory, isExcludedFile, listDirectory} from '../../util/fs';
 
 function sum(numbers: number[]): number {
     return numbers.reduce((a, b) => a + b, 0)
@@ -116,6 +116,7 @@ export class ZSyncGenerationService {
 
     /**
      * Create missing zsync files, rewrite outdated ones, delete orphaned ones. Symlinks are followed.
+     * Files that are not part of the sync (see `isExcludedFile`) get no zsync file.
      *
      * A zsync file is rewritten if
      *  - its file is in `changedFiles`,
@@ -137,7 +138,7 @@ export class ZSyncGenerationService {
 
         const entries = await listDirectory(this.repoPath + relativePath);
         const subdirs = entries
-            .filter(entry => entry.kind === 'directory' && entry.name !== '.a3s')
+            .filter(entry => entry.kind === 'directory' && !isExcludedDirectory(entry.name))
             .map(entry => entry.name);
         const files = entries
             .filter(entry => entry.kind === 'file')
@@ -150,7 +151,8 @@ export class ZSyncGenerationService {
 
     private async updateSingleDirectory(relativePath: Path, files: string[], changedFiles: ReadonlySet<Path>): Promise<UpdateResult> {
         const zsyncs: string[] = files.filter(path => path.endsWith(zSyncFilenameExtension));
-        const nonZsyncs: string[] = files.filter(path => !path.endsWith(zSyncFilenameExtension));
+        // zsync files exist for exactly the files that are in the sync
+        const nonZsyncs: string[] = files.filter(path => !isExcludedFile(path));
         let result = await Promise
             .all(nonZsyncs.map(nonZsync => this.updateForFile(relativePath, nonZsync, zsyncs, changedFiles)))
             .then(results => UpdateResult.sum(results));
