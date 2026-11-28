@@ -6,7 +6,7 @@
   "main": "dist/index.js",
   "scripts": {
     "test": "jest --config jestconfig.json",
-    "build": "jest --config jestconfig.json && tsc -p tsconfig.build.json && cp -r src/@types dist/",
+    "build": "jest --config jestconfig.json && tsc -p tsconfig.build.json && node -e \"require('fs').cpSync('src/@types', 'dist/@types', {recursive: true})\"",
     "test:dist": "node util/smoke-test-dist.js",
     "prepublishOnly": "npm run build && npm run test:dist"
   },
