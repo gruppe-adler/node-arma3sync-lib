@@ -93,3 +93,19 @@ describe(ParallelSyncStream.name + ' once started', () => {
         expect(() => stream.onEnd(() => {})).toThrow('cannot subscribe to running stream');
     });
 });
+
+describe(ParallelSyncStream.name + ' with file names that exist on Object.prototype', () => {
+    const leaf = (name: string, sha1: string) => new SyncTreeLeaf(name, '', `/${name}`, sha1, 1);
+
+    it.each(['constructor', 'toString', 'hasOwnProperty'])('emits a file named %j that exists on one side only', (name) => {
+        const a = new SyncTreeBranch('', '', false, {}, {[name]: leaf(name, 'x')});
+        const b = new SyncTreeBranch('', '', false, {}, {});
+        const leaves: unknown[] = [];
+
+        const stream = new ParallelSyncStream(a, b);
+        stream.onLeaf(context => leaves.push(context));
+        stream.start();
+
+        expect(leaves).toEqual([{a: a.leaves[name], b: null}]);
+    });
+});

@@ -40,6 +40,22 @@ export async function listDirectory(path: Path): Promise<DirectoryEntry[]> {
 }
 
 /**
+ * Directories that are not part of the repository, like ArmA3Sync: the `.a3s` folder
+ * (ArmA3Sync skips every directory whose name contains `.a3s`).
+ */
+export function isExcludedDirectory(name: string): boolean {
+    return name.includes('.a3s');
+}
+
+/**
+ * Files that are not part of the repository, like ArmA3Sync: zsync files, the `.pbo.zip` copies
+ * ArmA3Sync makes when compression is enabled, and ArmA3Sync files (names containing `.a3s`).
+ */
+export function isExcludedFile(name: string): boolean {
+    return name.includes('.zsync') || name.includes('.pbo.zip') || name.includes('.a3s');
+}
+
+/**
  * true if the path contains a `..` segment, so it could point outside the repository.
  * File names that merely contain two dots (`foo..bar.pbo`) are fine.
  */

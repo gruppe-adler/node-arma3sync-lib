@@ -5,7 +5,7 @@ import {SyncTreeBranch} from '../../model/SyncTreeBranch';
 import {SyncTreeLeaf} from '../../model/SyncTreeLeaf';
 import {toNameMap} from '../../util/funcs';
 import {createLimiter, Limiter} from '../../util/limit';
-import {DirectoryEntry, listDirectory} from '../../util/fs';
+import {DirectoryEntry, isExcludedDirectory, isExcludedFile, listDirectory} from '../../util/fs';
 
 function checkPath(subDir: Path) {
     if (!subDir.startsWith('/')) {
@@ -50,7 +50,7 @@ export class SyncGenerationService {
             return Promise.reject(e);
         }
 
-        const dataDirectories = entries.filter(entry => entry.kind === 'directory' && entry.name !== '.a3s');
+        const dataDirectories = entries.filter(entry => entry.kind === 'directory' && !isExcludedDirectory(entry.name));
         const isAddon = dataDirectories.find(dir => dir.name.toLowerCase() === 'addons') !== undefined;
         // like ArmA3Sync, files belong to the outermost addon folder: one nested inside another addon
         // (ex. @mod/optionals/addons) is still marked as addon, but is not an addon of its own
@@ -59,7 +59,7 @@ export class SyncGenerationService {
             dataDirectories.map((dir) => this.walk(`${currentPath}/${dir.name}`, addon))
         ));
 
-        const files = entries.filter(entry => entry.kind === 'file' && !entry.name.endsWith('.zsync'));
+        const files = entries.filter(entry => entry.kind === 'file' && !isExcludedFile(entry.name));
         const fileInfos = await Promise.all(files.map((file) => this.limit(async () => {
             const filePath = `${currentPath}/${file.name}`;
             const hash = await getFileHasher().hash(filePath);

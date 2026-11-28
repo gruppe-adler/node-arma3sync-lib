@@ -2,7 +2,9 @@ import {A3sAccess, A3SFiles} from './a3sAccess';
 import {A3sAutoconfigDto} from '../dto/A3sAutoconfigDto';
 import {A3sServerInfoDto} from '../model/A3sServerInfoDto';
 import {A3sSyncTreeDirectoryDto} from '../model/a3sSync';
-import {existsSync, mkdirSync, readFile, writeFile} from 'fs';
+import {existsSync, mkdirSync, readFile} from 'fs';
+import {rename, rm, writeFile} from 'fs/promises';
+import {randomBytes} from 'crypto';
 import {promisify} from 'util';
 import {gunzip, gzip} from 'zlib';
 import {A3sEventsDto} from '../model/A3sEventsDto';
@@ -96,11 +98,20 @@ export class A3sDirectory implements A3sAccess {
             .then((unzippedBuffer: Buffer) => Promise.resolve(new InputObjectStream(unzippedBuffer, false).readObject()));
     }
 
-    private setFile(name: string, contents: GenericJObject): Promise<void> {
+    /**
+     * Writes to a temporary file first and renames it over the old one, so clients downloading
+     * the file during a build get either the old or the new version, never a truncated one.
+     */
+    private async setFile(name: string, contents: GenericJObject): Promise<void> {
         const path = this.a3sDirectory + '/' + name;
-        return Promise
-            .resolve(writeJavaObject(contents))
-            .then(buffer => promisify(gzip)(buffer))
-            .then(rawFile => promisify(writeFile)(path, rawFile))
+        const tmpPath = `${this.a3sDirectory}/.${name}.${process.pid}.${randomBytes(4).toString('hex')}.tmp`;
+        const rawFile = await promisify(gzip)(writeJavaObject(contents));
+        try {
+            await writeFile(tmpPath, rawFile);
+            await rename(tmpPath, path);
+        } catch (e) {
+            await rm(tmpPath, {force: true});
+            throw e;
+        }
     }
 }
