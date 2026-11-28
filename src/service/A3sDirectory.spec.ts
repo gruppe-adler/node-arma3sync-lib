@@ -175,12 +175,14 @@ describe(A3sDirectory.name, () => {
     });
 
     describe('setAutoconfig', () => {
-        it('writes autoconfig', async () => {
+        it('writes autoconfig, defaulting validateSSLCertificate to true', async () => {
             const access = new A3sDirectory('/tmp');
             const autoconfig = getExampleAutoconfig();
+            expect(autoconfig.protocole.validateSSLCertificate).toBeUndefined();
             await access.setAutoconfig(autoconfig);
             const reReadAutoconfig = await access.getAutoconfig();
-            expect(reReadAutoconfig).toEqual(getExampleAutoconfig());
+            const expected = getExampleAutoconfig();
+            expect(reReadAutoconfig).toEqual({...expected, protocole: {...expected.protocole, validateSSLCertificate: true}});
         });
     });
 });
@@ -205,5 +207,26 @@ describe(A3sDirectory.name + ' (writing to a fresh directory)', () => {
         await directory.setSync(sync);
 
         expect(await directory.getSync()).toEqual(sync);
+    });
+});
+
+describe(A3sDirectory.name + ' with an autoconfig written by ArmA3Sync 1.7', () => {
+    const a3s17Dir = __dirname + '/../../resources/test/a3s-1.7';
+
+    it('reads validateSSLCertificate', async () => {
+        const autoconfig = await new A3sDirectory(a3s17Dir).getAutoconfig();
+
+        expect(autoconfig.repositoryName).toBe('[A] Gruppe Adler');
+        expect(autoconfig.protocole.validateSSLCertificate).toBe(true);
+        expect(autoconfig.protocole.protocolType.name).toBe('HTTP');
+    });
+
+    it('writes it back unchanged', async () => {
+        const autoconfig = await new A3sDirectory(a3s17Dir).getAutoconfig();
+        const target = new A3sDirectory(mkdtempSync(`${tmpdir()}/arma3sync-lib-a3s17-`));
+
+        await target.setAutoconfig(autoconfig);
+
+        expect(await target.getAutoconfig()).toEqual(autoconfig);
     });
 });

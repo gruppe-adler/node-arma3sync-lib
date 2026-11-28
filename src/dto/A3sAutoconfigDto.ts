@@ -8,6 +8,8 @@ export interface A3sAutoconfigDto {
 export interface A3sRepositoryProtocolDto {
     connectionTimeOut: string
     encryptionMode?: A3sEncryptionMode | null
+    /** added in ArmA3Sync 1.7; missing in files written by older versions. Written as `true` when unset. */
+    validateSSLCertificate?: boolean
     protocolType: A3sProtocolType
     login: string
     password: string
@@ -29,7 +31,7 @@ export interface A3sFavoriteServerDto {
     port: number
     password: string
     selected: boolean
-    modSetName: string
+    modsetName: string
     repositoryName: string
 }
 
