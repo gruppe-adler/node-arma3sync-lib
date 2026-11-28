@@ -17,12 +17,13 @@ a3s.getEvents().then(events => { /*pure awesome*/});
 ```ts
 import {repoBuildService} from 'arma3sync-lib';
 
-await repoBuildService.initializeRepository(); // once, for a new repository
-await repoBuildService.update();               // after every change to the mods
+await repoBuildService.update(); // after every change to the mods
 ```
 
-`initializeRepository()` refuses to run on a repository that already has `.a3s/serverinfo` (also one built by
-ArmA3Sync): starting over at revision 0 would hide updates from players. `update()` needs an initialized repository.
+Like ArmA3Sync's "Build": the first build of a folder without `.a3s` files is revision 1, later builds continue from
+`.a3s/serverinfo` (also in repositories built by ArmA3Sync), and `.a3s/autoconfig` is rewritten from `publicURL` and
+`repoName` every time. Favorite servers, login, timeouts and SSL validation in an existing autoconfig are kept.
+`initializeRepository()` is no longer needed; it only writes the autoconfig.
 
 ## Requirements
 

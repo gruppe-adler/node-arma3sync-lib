@@ -1,7 +1,7 @@
 import {UpdateResult, ZSyncGenerationService} from './zsync/ZSyncGenerationService';
 import {A3sDirectory} from './A3sDirectory';
 import {SyncGenerationService} from './sync/SyncGenerationService';
-import {A3sProtocolTypeHTTP, A3sProtocolTypeHTTPS} from '../dto/A3sAutoconfigDto';
+import {A3sAutoconfigDto, A3sProtocolTypeHTTP, A3sProtocolTypeHTTPS} from '../dto/A3sAutoconfigDto';
 import {A3SServerInfo} from '../model/A3SServerInfo';
 import {A3sServerInfoDto} from '../model/A3sServerInfoDto';
 import {SyncTreeBranch} from '../model/SyncTreeBranch';
@@ -43,9 +43,11 @@ interface BuildInfo {
 /**
  * __high level API__
  *
- * build new repository, or update existing repo according to available files.
+ * Builds the repository like ArmA3Sync's "Build" does: the first build of a folder without .a3s files is
+ * revision 1; later builds continue from the revision in .a3s/serverinfo, also for repositories built by ArmA3Sync.
  *
  * this may change the following files:
+ *   .a3s/autoconfig
  *   .a3s/sync
  *   .a3s/serverinfo
  *   .a3s/changelogs
@@ -66,19 +68,21 @@ export class RepoBuildService {
 
 
     /**
-     * Build a new revision of an initialized repository (see `initializeRepository`).
+     * Build a new revision. Missing .a3s files are treated like ArmA3Sync does: no sync and serverinfo means
+     * this is the first build (revision 1), no changelogs or events means empty ones.
+     * The autoconfig is rewritten from the config every time (see `initializeRepository`).
      */
     public async update(): Promise<BuildInfo> {
-        if (!await this.a3sDirectory.isInitialized()) {
-            throw new Error('repository is not initialized: call initializeRepository() first');
-        }
-        const oldSync = await this.a3sDirectory.getSync();
+        // checked first, so a bad publicURL fails before anything is built
+        const autoconfig = await this.buildAutoconfig();
+        const oldSync = await orIfMissing(this.a3sDirectory.getSync(), () => SyncTreeBranch.root({}, {}));
         const newSync = await this.syncGenerationService.generateSync();
         const diff = await this.syncComparisonService.compare(oldSync, newSync);
         const changedFiles = new Set([...diff.files.newFiles, ...diff.files.changedFiles]);
         // like ArmA3Sync: any added, changed or removed file, whether or not it belongs to an addon
         const contentUpdated = changedFiles.size > 0 || diff.files.deletedFiles.length > 0;
-        const serverInfo = new A3SServerInfo(await this.a3sDirectory.getServerInfo())
+        const oldServerInfo = await orIfMissing(this.a3sDirectory.getServerInfo(), () => A3SServerInfo.emptyServerInfo().getDto());
+        const serverInfo = new A3SServerInfo(oldServerInfo)
             .newRevision()
             .setTotalFileCount(diff.counts.totalCount.b)
             .setTotalFilesSize(diff.counts.totalSize.b)
@@ -94,6 +98,7 @@ export class RepoBuildService {
         const events = prunedEvents ?? (eventsMissing ? oldEvents : null);
 
         await Promise.all([
+            this.a3sDirectory.setAutoconfig(autoconfig),
             this.a3sDirectory.setSync(newSync),
             this.a3sDirectory.setChangelogs(changelogs.addFromDiff(diff.mods, serverInfo.getDto())),
             ...(events ? [this.a3sDirectory.setEvents(events)] : []),
@@ -126,71 +131,52 @@ export class RepoBuildService {
     }
 
     /**
-     * Create the .a3s files of a new, empty repository (revision 0). Run `update()` afterwards to add the files.
+     * Writes .a3s/autoconfig from the config (publicURL and repoName); nothing else.
      *
-     * Refuses to run on a repository that already has a serverinfo: starting over at revision 0 would make
-     * clients that are at a higher revision miss all updates until the repository is back at their revision,
-     * and then report "up to date" whatever the content.
+     * Not needed anymore: `update()` writes the autoconfig, too, and builds a new repository like ArmA3Sync
+     * does (revision 1). Kept for compatibility; it is safe on existing repositories. (It used to write an
+     * empty revision 0, and on an existing repository reset it to revision 0, which made clients at a higher
+     * revision miss updates.)
+     *
+     * @deprecated just call `update()`
      */
     public async initializeRepository(): Promise<void> {
-        if (await this.a3sDirectory.isInitialized()) {
-            throw new Error('repository is already initialized: use update() to build a new revision');
-        }
+        await this.a3sDirectory.setAutoconfig(await this.buildAutoconfig());
+    }
+
+    /**
+     * The autoconfig for the configured URL and repository name, like ArmA3Sync writes it on every build from the
+     * repository settings. Settings that are not in the config are kept from the existing autoconfig: favorite
+     * servers, login, password, timeouts, SSL certificate validation.
+     */
+    private async buildAutoconfig(): Promise<A3sAutoconfigDto> {
         let {protocol, port, url} = parsePublicURL(this.publicURL);
 
         if (protocol !== 'http' && protocol !== 'https') {
             throw new Error('TODO: support protocols other than HTTP and HTTPS');
         }
-
-        let protocolType = A3sProtocolTypeHTTP
-
-        if (protocol === 'https') {
-            protocolType = A3sProtocolTypeHTTPS
-        }
-
+        const protocolType = protocol === 'https' ? A3sProtocolTypeHTTPS : A3sProtocolTypeHTTP;
         if (!port) {
             port = protocolType.defaultPort;
         }
 
-        return Promise.all([
-            this.a3sDirectory.setAutoconfig({
-                favoriteServers: [],
-                protocole: {
-                    connectionTimeOut: "300000",
-                    encryptionMode: null,
-                    validateSSLCertificate: true,
-                    login: "anonymous",
-                    password: "",
-                    port: port,
-                    protocolType: protocolType,
-                    readTimeOut: "300000",
-                    url,
-                },
-                repositoryName: this.repoName
-            }),
-            this.a3sDirectory.setChangelogs({
-                list: [{
-                    revision: 0,
-                    buildDate: new Date(),
-                    addons: [],
-                    newAddons: [],
-                    deletedAddons: [],
-                    updatedAddons: [],
-                    contentUpdated: false,
-                }],
-            }),
-            this.a3sDirectory.setEvents({
-                list: [],
-            }),
-            this.a3sDirectory.setServerInfo(A3SServerInfo.emptyServerInfo().getDto()),
-            this.a3sDirectory.setRawSync({
-                deleted: false,
-                hidden: false,
-                markAsAddon: false,
-                updated: false,
-                list: [],
-                name: 'racine',
-            }),
-        ]).then(() => Promise.resolve())
+        const existing = await orIfMissing<A3sAutoconfigDto | null>(this.a3sDirectory.getAutoconfig(), () => null);
+        const old = existing?.protocole;
+
+        return {
+            favoriteServers: existing?.favoriteServers ?? [],
+            protocole: {
+                connectionTimeOut: old?.connectionTimeOut ?? '300000',
+                encryptionMode: null,
+                validateSSLCertificate: old?.validateSSLCertificate ?? true,
+                login: old?.login ?? 'anonymous',
+                password: old?.password ?? '',
+                port,
+                protocolType,
+                readTimeOut: old?.readTimeOut ?? '300000',
+                url,
+            },
+            repositoryName: this.repoName,
+        };
     }
 }

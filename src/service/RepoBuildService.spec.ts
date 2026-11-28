@@ -9,6 +9,10 @@ import {SyncTreeLeaf} from '../model/SyncTreeLeaf';
 import {SyncComparisonService} from './sync/SyncComparisonService';
 import {Changelogs} from '../model/Changelogs';
 import {A3sEventsDto} from '../model/A3sEventsDto';
+import {A3sAutoconfigDto} from '../dto/A3sAutoconfigDto';
+
+/** what reading a file that does not exist rejects with */
+const noFile = () => Promise.reject(Object.assign(new Error('ENOENT: no such file'), {code: 'ENOENT'}));
 
 const publicURL = 'http://foo';
 const repoName = 'arma3sync';
@@ -34,7 +38,8 @@ describe(RepoBuildService.name, () => {
     describe('update', () => {
         it('uses zsyncservice to walk over everything', async () => {
             const a3sDirectory = {
-                isInitialized: jest.fn(() => Promise.resolve(true)),
+                getAutoconfig: jest.fn(noFile),
+                setAutoconfig: jest.fn((_autoconfig: A3sAutoconfigDto) => Promise.resolve()),
                 getSync: jest.fn(() => Promise.resolve(new SyncTreeBranch('', '', false, {}, {}))),
                 setSync: jest.fn(() => Promise.resolve()),
                 getServerInfo: jest.fn(() => Promise.resolve({...oldServerInfo})),
@@ -121,7 +126,8 @@ describe(RepoBuildService.name, () => {
                 written.push(name);
             });
             const a3sDirectory = {
-                isInitialized: jest.fn(() => Promise.resolve(true)),
+                getAutoconfig: jest.fn(noFile),
+                setAutoconfig: jest.fn((_autoconfig: A3sAutoconfigDto) => Promise.resolve()),
                 getSync: jest.fn(() => Promise.resolve(SyncTreeBranch.root({}, {}))),
                 setSync: write('sync'),
                 getServerInfo: jest.fn(() => Promise.resolve({...oldServerInfo})),
@@ -150,7 +156,8 @@ describe(RepoBuildService.name, () => {
 
             async function build(events: A3sEventsDto) {
                 const a3sDirectory = {
-                    isInitialized: jest.fn(() => Promise.resolve(true)),
+                    getAutoconfig: jest.fn(noFile),
+                    setAutoconfig: jest.fn((_autoconfig: A3sAutoconfigDto) => Promise.resolve()),
                     getSync: jest.fn(() => Promise.resolve(SyncTreeBranch.root({}, {}))),
                     setSync: jest.fn(() => Promise.resolve()),
                     getServerInfo: jest.fn(() => Promise.resolve({...oldServerInfo})),
@@ -190,7 +197,8 @@ describe(RepoBuildService.name, () => {
 
             async function build(oldSync: SyncTreeBranch, newSync: SyncTreeBranch) {
                 const a3sDirectory = {
-                    isInitialized: jest.fn(() => Promise.resolve(true)),
+                    getAutoconfig: jest.fn(noFile),
+                    setAutoconfig: jest.fn((_autoconfig: A3sAutoconfigDto) => Promise.resolve()),
                     getSync: jest.fn(() => Promise.resolve(oldSync)),
                     setSync: jest.fn(() => Promise.resolve()),
                     getServerInfo: jest.fn(() => Promise.resolve({...oldServerInfo, repositoryContentUpdated: true})),
@@ -250,7 +258,8 @@ describe(RepoBuildService.name, () => {
                 } ,{});
 
             const a3sDirectory = {
-                isInitialized: jest.fn(() => Promise.resolve(true)),
+                getAutoconfig: jest.fn(noFile),
+                setAutoconfig: jest.fn((_autoconfig: A3sAutoconfigDto) => Promise.resolve()),
                 getSync: jest.fn(() => Promise.resolve(initialSyncTree)),
                 setSync: jest.fn(() => Promise.resolve()),
                 getServerInfo: jest.fn(() => Promise.resolve({...oldServerInfo})),
@@ -302,7 +311,8 @@ describe(RepoBuildService.name, () => {
                 }, {});
 
             const a3sDirectory = {
-                isInitialized: jest.fn(() => Promise.resolve(true)),
+                getAutoconfig: jest.fn(noFile),
+                setAutoconfig: jest.fn((_autoconfig: A3sAutoconfigDto) => Promise.resolve()),
                 getSync: jest.fn(() => Promise.resolve(initialSyncTree)),
                 setSync: jest.fn(() => Promise.resolve()),
                 getServerInfo: jest.fn(() => Promise.resolve({...oldServerInfo})),
@@ -341,9 +351,9 @@ describe(RepoBuildService.name, () => {
     });
 
     describe('initializeRepository', () => {
-        it('creates all the repo files', async () => {
+        it('only writes the autoconfig, like creating a repository in ArmA3Sync', async () => {
             const a3sDirectory = {
-                isInitialized: jest.fn(() => Promise.resolve(false)),
+                getAutoconfig: jest.fn(noFile),
                 setRawSync: jest.fn(() => Promise.resolve()),
                 getServerInfo: jest.fn(() => Promise.resolve({...oldServerInfo})),
                 setServerInfo: jest.fn(() => Promise.resolve()),
@@ -364,26 +374,19 @@ describe(RepoBuildService.name, () => {
             );
             await repoBuildService.initializeRepository();
 
-            expect(a3sDirectory.setServerInfo.mock.calls).toHaveLength(1);
-            expect(a3sDirectory.setRawSync.mock.calls).toHaveLength(1);
-            expect(a3sDirectory.setAutoconfig.mock.calls).toHaveLength(1);
-            expect(a3sDirectory.setEvents.mock.calls).toHaveLength(1);
-            expect(a3sDirectory.setChangelogs.mock.calls).toHaveLength(1);
-            expect(a3sDirectory.setChangelogs.mock.calls[0]).toHaveLength(1);
-            // @ts-ignore
-            const initialChangelogs = a3sDirectory.setChangelogs.mock.calls[0][0] as A3sChangelogsDto;
-            expect(initialChangelogs.list[0].revision).toBe(0);
-            expect(initialChangelogs.list[0].addons).toHaveLength(0);
-
-            // @ts-ignore
-            const serverInfo = a3sDirectory.setServerInfo.mock.calls[0][0] as A3sServerInfoDto;
-            expect(serverInfo.numberOfConnections).toBe(1);
-            expect(serverInfo.totalFilesSize).toBe(0);
-            expect(serverInfo.numberOfFiles).toBe(0);
-
+            // a revision 0 would make clients at a higher revision miss updates on an existing repository
+            expect(a3sDirectory.setServerInfo).not.toHaveBeenCalled();
+            expect(a3sDirectory.setRawSync).not.toHaveBeenCalled();
+            expect(a3sDirectory.setEvents).not.toHaveBeenCalled();
+            expect(a3sDirectory.setChangelogs).not.toHaveBeenCalled();
             expect(a3sDirectory.setAutoconfig.mock.calls).toHaveLength(1);
 
-            const { protocole } = a3sDirectory.setAutoconfig.mock.calls[0][0];
+            const {protocole, favoriteServers, repositoryName} = a3sDirectory.setAutoconfig.mock.calls[0][0];
+            expect(repositoryName).toBe(repoName);
+            expect(favoriteServers).toEqual([]);
+            expect(protocole.login).toBe('anonymous');
+            expect(protocole.connectionTimeOut).toBe('300000');
+            expect(protocole.validateSSLCertificate).toBe(true);
             expect(protocole.port).toBe('80');
             expect(protocole.url).toBe('foo');
 
@@ -399,7 +402,7 @@ describe(RepoBuildService.name, () => {
             const publicURL = 'https://foo'
 
             const a3sDirectory = {
-                isInitialized: jest.fn(() => Promise.resolve(false)),
+                getAutoconfig: jest.fn(noFile),
                 setRawSync: jest.fn(() => Promise.resolve()),
                 getServerInfo: jest.fn(() => Promise.resolve({...oldServerInfo})),
                 setServerInfo: jest.fn(() => Promise.resolve()),
@@ -439,7 +442,7 @@ describe(RepoBuildService.name, () => {
 describe(RepoBuildService.name + '.initializeRepository URL handling', () => {
     function createService(url: string) {
         const a3sDirectory = {
-            isInitialized: jest.fn(() => Promise.resolve(false)),
+            getAutoconfig: jest.fn(noFile),
             setRawSync: jest.fn(() => Promise.resolve()),
             setServerInfo: jest.fn(() => Promise.resolve()),
             setAutoconfig: jest.fn((_args) => Promise.resolve()),
@@ -494,25 +497,47 @@ describe(RepoBuildService.name + '.initializeRepository URL handling', () => {
         expect(protocole.port).toBe(port);
     });
 
-    it('refuses to initialize a repository twice', async () => {
-        const {service, a3sDirectory} = createService('http://foo');
-        a3sDirectory.isInitialized.mockResolvedValue(true);
+    it('keeps the settings of an existing autoconfig that are not in the config', async () => {
+        const {service, a3sDirectory} = createService('https://new.example/mods/');
+        const favoriteServer = {name: 'Server', ipAddress: '1.2.3.4', port: 2302, password: 'pw', selected: true, modsetName: 'set', repositoryName: 'old name'};
+        a3sDirectory.getAutoconfig.mockImplementation(() => Promise.resolve({
+            favoriteServers: [favoriteServer],
+            protocole: {
+                connectionTimeOut: '1000', readTimeOut: '2000', login: 'user', password: 'secret', validateSSLCertificate: false,
+                port: '80', url: 'old.example/mods', protocolType: {defaultPort: '80', description: 'HTTP', name: 'HTTP', prompt: 'http://'},
+            },
+            repositoryName: 'old name',
+        }) as any);
 
-        await expect(service.initializeRepository()).rejects.toThrow('repository is already initialized');
+        await service.initializeRepository();
+
+        expect(a3sDirectory.setAutoconfig.mock.calls[0][0]).toEqual({
+            favoriteServers: [favoriteServer],
+            protocole: {
+                connectionTimeOut: '1000', readTimeOut: '2000', login: 'user', password: 'secret', validateSSLCertificate: false,
+                encryptionMode: null, port: '443', url: 'new.example/mods',
+                protocolType: {defaultPort: '443', description: 'HTTPS', name: 'HTTPS', prompt: 'https://'},
+            },
+            repositoryName: repoName,
+        });
         expect(a3sDirectory.setServerInfo).not.toHaveBeenCalled();
-        expect(a3sDirectory.setChangelogs).not.toHaveBeenCalled();
-        expect(a3sDirectory.setEvents).not.toHaveBeenCalled();
-        expect(a3sDirectory.setRawSync).not.toHaveBeenCalled();
-        expect(a3sDirectory.setAutoconfig).not.toHaveBeenCalled();
+    });
+
+    it('fails if the existing autoconfig cannot be read', async () => {
+        const {service, a3sDirectory} = createService('http://foo');
+        a3sDirectory.getAutoconfig.mockImplementation(() => Promise.reject(Object.assign(new Error('EACCES'), {code: 'EACCES'})) as any);
+
+        await expect(service.initializeRepository()).rejects.toThrow('EACCES');
     });
 });
 
 describe(RepoBuildService.name + '.update with missing files', () => {
-    const enoent = () => Promise.reject(Object.assign(new Error('ENOENT: no such file'), {code: 'ENOENT'}));
+    const enoent = noFile;
 
-    function createService(a3sOverrides: object) {
+    function createService(a3sOverrides: object, newSync = SyncTreeBranch.root({}, {}), url = publicURL) {
         const a3sDirectory = {
-            isInitialized: jest.fn(() => Promise.resolve(true)),
+            getAutoconfig: jest.fn(noFile),
+            setAutoconfig: jest.fn((_autoconfig: A3sAutoconfigDto) => Promise.resolve()),
             getSync: jest.fn(() => Promise.resolve(SyncTreeBranch.root({}, {}))),
             setSync: jest.fn(() => Promise.resolve()),
             getServerInfo: jest.fn(() => Promise.resolve({...oldServerInfo})),
@@ -525,19 +550,43 @@ describe(RepoBuildService.name + '.update with missing files', () => {
         };
         const service = new RepoBuildService(
             a3sDirectory as unknown as A3sDirectory,
-            {generateSync: () => Promise.resolve(SyncTreeBranch.root({}, {}))} as unknown as SyncGenerationService,
+            {generateSync: () => Promise.resolve(newSync)} as unknown as SyncGenerationService,
             {update: () => Promise.resolve(new UpdateResult())} as unknown as ZSyncGenerationService,
             new SyncComparisonService(),
-            publicURL,
+            url,
             repoName,
         );
         return {service, a3sDirectory};
     }
 
-    it('refuses to update a repository that was never initialized', async () => {
-        const {service, a3sDirectory} = createService({isInitialized: jest.fn(() => Promise.resolve(false))});
+    it('builds revision 1 in a folder without .a3s files, like ArmA3Sync', async () => {
+        const mod = new SyncTreeBranch('@ace', '/@ace', true, {}, {'x.pbo': new SyncTreeLeaf('x.pbo', '@ace', '/@ace/x.pbo', 'sha', 1)});
+        const {service, a3sDirectory} = createService({
+            getSync: jest.fn(noFile), getServerInfo: jest.fn(noFile), getChangelogs: jest.fn(noFile), getEvents: jest.fn(noFile),
+        }, SyncTreeBranch.root({'@ace': mod}, {}));
 
-        await expect(service.update()).rejects.toThrow('repository is not initialized: call initializeRepository() first');
+        const info = await service.update();
+
+        expect(info.serverInfo.revision).toBe(1);
+        expect(info.serverInfo.repositoryContentUpdated).toBe(true);
+        const changelogs = a3sDirectory.setChangelogs.mock.calls[0][0].list;
+        expect(changelogs.map(changelog => [changelog.revision, changelog.newAddons])).toEqual([[1, ['@ace']]]);
+        expect(a3sDirectory.setEvents).toHaveBeenCalledWith({list: []});
+        expect(a3sDirectory.setAutoconfig.mock.calls[0][0].protocole.url).toBe('foo');
+    });
+
+    it('rewrites the autoconfig on every build, so config changes take effect', async () => {
+        const {service, a3sDirectory} = createService({});
+
+        await service.update();
+
+        expect(a3sDirectory.setAutoconfig.mock.calls[0][0]).toMatchObject({repositoryName: repoName, protocole: {url: 'foo', port: '80'}});
+    });
+
+    it('fails before building if the public URL is invalid', async () => {
+        const {service, a3sDirectory} = createService({}, SyncTreeBranch.root({}, {}), 'not a url');
+
+        await expect(service.update()).rejects.toThrow('could not get proper URL from config');
         expect(a3sDirectory.getSync).not.toHaveBeenCalled();
     });
 

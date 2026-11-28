@@ -230,18 +230,6 @@ describe(A3sDirectory.name + ' (writing to a fresh directory)', () => {
         expect(await directory.getEvents()).toEqual(events);
     });
 
-    it('is initialized once it has a serverinfo', async () => {
-        const directory = new A3sDirectory(a3sPath);
-        expect(await directory.isInitialized()).toBe(false);
-
-        await directory.setServerInfo({
-            revision: 0, buildDate: new Date(), numberOfFiles: 0, totalFilesSize: 0, hiddenFolderPaths: [],
-            numberOfConnections: 1, noPartialFileTransfer: false, repositoryContentUpdated: false, compressedPboFilesOnly: false,
-        });
-
-        expect(await directory.isInitialized()).toBe(true);
-    });
-
     it('leaves no temporary files behind', async () => {
         const directory = new A3sDirectory(a3sPath);
 
