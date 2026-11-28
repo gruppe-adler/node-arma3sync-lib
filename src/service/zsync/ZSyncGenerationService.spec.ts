@@ -1,5 +1,5 @@
 import {UpdateResult, ZSyncGenerationService} from './ZSyncGenerationService';
-import {readdirSync, statSync} from 'fs';
+import {readdirSync} from 'fs';
 import {utimesSync, mkdirSync, writeFileSync, promises as fsPromises} from 'fs';
 import {zsyncmake} from './zsyncmake';
 
@@ -24,7 +24,7 @@ async function prepareFixture(): Promise<string> {
 
 describe(ZSyncGenerationService.name, () => {
 
-    let args;
+    let args: IArguments[];
     beforeEach(() => {
         args = [];
     });
@@ -89,8 +89,8 @@ describe(ZSyncGenerationService.name, () => {
 
     describe('update', () => {
 
-        let service;
-        let dir;
+        let service: ZSyncGenerationService;
+        let dir: string;
         beforeEach(async () => {
             dir = await prepareFixture();
             service = new ZSyncGenerationService(

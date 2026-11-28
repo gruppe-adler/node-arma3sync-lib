@@ -3,7 +3,7 @@ export function TODO(): void {
 }
 
 export function toMap<T>(arr: T[], keyMapper: (elem: T) => string): { [key: string]: T } {
-    const result = {};
+    const result: { [key: string]: T } = {};
     arr.forEach(elem => {
         result[keyMapper(elem)] = elem;
     });

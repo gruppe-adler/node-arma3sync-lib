@@ -1,16 +1,16 @@
 import {Logger} from './types';
 
 export class DummyLogger implements Logger {
-    debug(msg: string): void {
+    debug(): void {
     }
 
-    error(msg: string): void {
+    error(): void {
     }
 
-    info(msg: string): void {
+    info(): void {
     }
 
-    warn(msg: string): void {
+    warn(): void {
     }
 
 }

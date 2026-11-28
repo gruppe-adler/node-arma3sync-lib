@@ -1,4 +1,4 @@
-import {Dirent, existsSync, readdir, readdirSync, readlinkSync, stat} from 'fs'
+import {Dirent, existsSync, readdir, readlinkSync, stat} from 'fs'
 import {promisify} from 'util';
 import {Path} from '../../util/aliases';
 import {getFileHasher, getLogger} from '../../config';
@@ -45,7 +45,7 @@ export class SyncGenerationService {
         try {
             entries = await promisify(readdir)(currentPath, {withFileTypes: true});
         } catch (e) {
-            getLogger().error(e.message);
+            getLogger().error(e instanceof Error ? e.message : String(e));
             return Promise.reject(e);
         }
 

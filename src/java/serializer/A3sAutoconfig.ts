@@ -6,7 +6,7 @@ import {GenericJObject} from './interfaces';
 export function serializeA3sAutoconfig(autoconfig: A3sAutoconfigDto): GenericJObject {
     return {
         $: {
-            favoriteServers: serializers.util.ArrayList(autoconfig.favoriteServers, x => {throw new Error('not supported');}),
+            favoriteServers: serializers.util.ArrayList(autoconfig.favoriteServers, () => {throw new Error('not supported');}),
             protocole: serializeProtocole(autoconfig.protocole),
             repositoryName: autoconfig.repositoryName,
         },

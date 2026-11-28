@@ -39,7 +39,7 @@ describe(ParallelSyncStream, () => {
     it('does not emit if given empty roots', (done) => {
         const stream = new ParallelSyncStream(emptyTree, emptyTree);
         let calls = 0;
-        stream.onLeaf((comparisonContext) => {
+        stream.onLeaf(() => {
             calls += 1;
         });
         stream.onEnd(() => {

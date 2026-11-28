@@ -1,21 +1,21 @@
 import {GenericJObject} from '../interfaces';
 
-function getThreshold(obj) {
+function getThreshold(obj: object) {
     const len = Object.keys(obj).length;
     const ret = Math.ceil(len / 8) * 6;  //*Math.ceil(amount / 8) * 8 * 0.75*/
     return ret < 12 ? 12 : ret
 }
 
-export const HashMap = function<T>(
+export const HashMap = function<T extends object>(
     map: T,
     valueCallback: (v: any) => GenericJObject,
     fixedThreshold?: number
 ): GenericJObject {
-    const resultMap = {};
+    const resultMap: {[name: string]: GenericJObject} = {};
     const mapNames = Object.getOwnPropertyNames(map);
 
     mapNames.forEach(name => {
-        resultMap[name] = valueCallback(map[name]);
+        resultMap[name] = valueCallback((map as Record<string, unknown>)[name]);
     });
 
     return {

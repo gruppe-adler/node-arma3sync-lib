@@ -75,15 +75,12 @@ export function modDiff(comparisonStream: ParallelSyncStream): Promise<ModDiffRe
         if (b) {
             bMods.add(addon);
         }
-        if (Boolean(a) !== Boolean(b)) {
+        // at least one of a, b is set (addon is non-empty)
+        if (!a || !b || a.sha1 !== b.sha1) {
             changedMods.add(addon);
-        } else {
-            if (a.sha1 !== b.sha1) {
-                changedMods.add(addon);
-            }
         }
     });
-    return new Promise((resolve, reject) => {
+    return new Promise(resolve => {
         comparisonStream.onEnd(() => {
 
             resolve(new ModDiffResult(
@@ -96,30 +93,25 @@ export function modDiff(comparisonStream: ParallelSyncStream): Promise<ModDiffRe
 }
 
 export function fileDiff(comparisonStream: ParallelSyncStream): Promise<FileDiffResult> {
-    const newFiles = [];
-    const changedFiles = [];
-    const deletedFiles = [];
+    const newFiles: string[] = [];
+    const changedFiles: string[] = [];
+    const deletedFiles: string[] = [];
     comparisonStream.onLeaf(comparisonContext => {
         const a = comparisonContext.a;
         const b = comparisonContext.b;
-        if (!a) {
-            newFiles.push(b.name);
-            return;
-        } else {
-            if (!b) {
-                deletedFiles.push(a.name);
-                return;
+        if (a && b) {
+            if (a.sha1 !== b.sha1) {
+                changedFiles.push(b.name);
             }
-        }
-        if (!a && !b) {
+        } else if (b) {
+            newFiles.push(b.name);
+        } else if (a) {
+            deletedFiles.push(a.name);
+        } else {
             throw new Error('are you kidding me?');
         }
-        // now, a and b are defined (as there is no case where !a && !b)
-        if (a.sha1 !== b.sha1) {
-            changedFiles.push(b.name);
-        }
     });
-    return new Promise((resolve, reject) => {
+    return new Promise(resolve => {
         comparisonStream.onEnd(() => {
             resolve(new FileDiffResult(
                 newFiles,
@@ -135,7 +127,7 @@ export function fileCount(comparisonStream: ParallelSyncStream): Promise<FileSiz
     comparisonStream.onLeaf(comparisonContext => {
         fileSizeResult = fileSizeResult.add(comparisonContext);
     });
-    return new Promise((resolve, reject) => {
+    return new Promise(resolve => {
         comparisonStream.onEnd(() => resolve(fileSizeResult));
     });
 }

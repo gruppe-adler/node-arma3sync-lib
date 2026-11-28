@@ -6,7 +6,7 @@ import {java as serializer} from '../java/serializer/implementation'
 export const serializeA3sEvents: Serializer<A3sEventsDto> = function(dto: A3sEventsDto): GenericJObject {
     const jA3sEvents = {
         $: {
-            list: null,
+            list: serializer.util.ArrayList(dto.list, event => a3sEventSerialize(event)),
         },
         $class: {
             flags: 2,
@@ -20,7 +20,6 @@ export const serializeA3sEvents: Serializer<A3sEventsDto> = function(dto: A3sEve
             superClass: null
         }
     };
-    jA3sEvents.$.list = serializer.util.ArrayList(dto.list, event => a3sEventSerialize(event));
 
     return jA3sEvents;
 };

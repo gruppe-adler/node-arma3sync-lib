@@ -1,7 +1,6 @@
 import {A3sChangelogsDto} from './A3sChangelogsDto';
 import {Changelog} from './Changelog';
 import {ModDiffResult} from '../service/sync/SyncComparisonService';
-import {A3SServerInfo} from './A3SServerInfo';
 import {A3sServerInfoDto} from './A3sServerInfoDto';
 
 export class Changelogs implements A3sChangelogsDto {
