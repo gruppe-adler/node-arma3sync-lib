@@ -1,4 +1,4 @@
-import {Dirent, existsSync, readdir, readlinkSync, stat} from 'fs'
+import {Dirent, existsSync, readdir, stat} from 'fs'
 import {promisify} from 'util';
 import {Path} from '../../util/aliases';
 import {getFileHasher, getLogger} from '../../config';
@@ -58,9 +58,9 @@ export class SyncGenerationService {
                     return true;
                 }
                 if (file.isSymbolicLink()) {
+                    // existsSync follows the link: false for dangling links, works for relative and absolute targets
                     // potential performance hit: sync code
-                    const linkTarget = readlinkSync(`${currentPath}/${file.name}`);
-                    return existsSync(`${currentPath}/${linkTarget}`);
+                    return existsSync(`${currentPath}/${file.name}`);
                 }
                 return false;
             });
