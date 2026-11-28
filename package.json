@@ -11,24 +11,24 @@
     "prepublishOnly": "npm run build && npm run test:dist"
   },
   "dependencies": {
-    "@types/node": "^20.19.43",
-    "config": "3",
+    "@types/node": "^22.20.7",
+    "config": "^5.0.1",
     "java.io": "2"
   },
   "keywords": [],
   "author": "",
   "license": "ISC",
   "devDependencies": {
-    "@types/config": "^3.3.5",
     "@types/jest": "^30.0.0",
     "jest": "^30.5.2",
+    "jest-environment-node": "^30.5.2",
     "ts-jest": "^29.4.15",
-    "typescript": "^5.9.3"
+    "typescript": "^6.0.3"
   },
   "files": [
     "dist"
   ],
   "engines": {
-    "node": ">=20"
+    "node": ">=22.12"
   }
 }
