@@ -12,6 +12,11 @@ a3s.getEvents().then(events => { /*pure awesome*/});
 
 ```
 
+## Requirements
+
+Building a repository (`RepoBuildService`, `ZSyncGenerationService`) runs `zsyncmake`, so it has to be on the `PATH`
+(package `zsync` on most Linux distributions).
+
 ## Configuration
 
 Currently uses [config](https://www.npmjs.com/package/config) and expects this config structure to exist:

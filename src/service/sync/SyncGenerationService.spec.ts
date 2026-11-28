@@ -126,6 +126,14 @@ describe(SyncGenerationService.name + ' with an addon folder inside an addon', (
         }
     });
 
+    it('treats a folder with a file called "addons" as addon, like ArmA3Sync', async () => {
+        writeFileSync(join(repo, '@modC/optionals/Addons'), 'not a folder');
+
+        const sync = await new SyncGenerationService(repo).generateSync();
+
+        expect(sync.branches['@modC'].branches['optionals'].isAddon).toBe(true);
+    });
+
     it('assigns files to the outermost addon, like ArmA3Sync', async () => {
         mkdirSync(join(repo, '@modC/optionals/addons'));
 

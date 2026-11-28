@@ -8,6 +8,7 @@ import {SyncTreeBranch} from '../model/SyncTreeBranch';
 import {SyncTreeLeaf} from '../model/SyncTreeLeaf';
 import {SyncComparisonService} from './sync/SyncComparisonService';
 import {Changelogs} from '../model/Changelogs';
+import {A3sEventsDto} from '../model/A3sEventsDto';
 
 const publicURL = 'http://foo';
 const repoName = 'arma3sync';
@@ -38,6 +39,8 @@ describe(RepoBuildService.name, () => {
                 getServerInfo: jest.fn(() => Promise.resolve({...oldServerInfo})),
                 setServerInfo: jest.fn(() => Promise.resolve()),
                 getChangelogs: jest.fn(() => Promise.resolve(new Changelogs())),
+                getEvents: jest.fn(() => Promise.resolve({list: []} as A3sEventsDto)),
+                setEvents: jest.fn((_events: A3sEventsDto) => Promise.resolve()),
                 setChangelogs: jest.fn(() => Promise.resolve()),
             };
             const expectedSyncTree: SyncTreeBranch = new SyncTreeBranch('', '', false, {
@@ -122,6 +125,8 @@ describe(RepoBuildService.name, () => {
                 getServerInfo: jest.fn(() => Promise.resolve({...oldServerInfo})),
                 setServerInfo: jest.fn(async () => { written.push('serverinfo'); }),
                 getChangelogs: jest.fn(() => Promise.resolve(new Changelogs())),
+                getEvents: jest.fn(() => Promise.resolve({list: []} as A3sEventsDto)),
+                setEvents: jest.fn((_events: A3sEventsDto) => Promise.resolve()),
                 setChangelogs: write('changelogs'),
             };
             await new RepoBuildService(
@@ -137,6 +142,45 @@ describe(RepoBuildService.name, () => {
             expect(written[2]).toBe('serverinfo');
         });
 
+        describe('events', () => {
+            const mod = (name: string) => new SyncTreeBranch(name, '/' + name, true, {}, {});
+            const event = (addonNames: {[name: string]: boolean}) => ({name: 'ev', description: 'd', addonNames, userconfigFolderNames: {cfg: true}});
+
+            async function build(events: A3sEventsDto) {
+                const a3sDirectory = {
+                    getSync: jest.fn(() => Promise.resolve(SyncTreeBranch.root({}, {}))),
+                    setSync: jest.fn(() => Promise.resolve()),
+                    getServerInfo: jest.fn(() => Promise.resolve({...oldServerInfo})),
+                    setServerInfo: jest.fn(() => Promise.resolve()),
+                    getChangelogs: jest.fn(() => Promise.resolve(new Changelogs())),
+                    setChangelogs: jest.fn(() => Promise.resolve()),
+                    getEvents: jest.fn(() => Promise.resolve(events)),
+                    setEvents: jest.fn((_events: A3sEventsDto) => Promise.resolve()),
+                };
+                await new RepoBuildService(
+                    a3sDirectory as unknown as A3sDirectory,
+                    {generateSync: () => Promise.resolve(SyncTreeBranch.root({'@ace': mod('@ace'), '@cba': mod('@cba')}, {}))} as unknown as SyncGenerationService,
+                    {update: () => Promise.resolve(new UpdateResult())} as unknown as ZSyncGenerationService,
+                    new SyncComparisonService(),
+                    publicURL,
+                    repoName,
+                ).update();
+                return a3sDirectory.setEvents;
+            }
+
+            it('removes addons that are no longer in the repository, like ArmA3Sync', async () => {
+                const setEvents = await build({list: [event({'@ace': true, '@gone': false}), event({'@cba': false})]});
+
+                expect(setEvents).toHaveBeenCalledWith({list: [event({'@ace': true}), event({'@cba': false})]});
+            });
+
+            it('does not rewrite events if all their addons still exist', async () => {
+                const setEvents = await build({list: [event({'@ace': true, '@cba': false})]});
+
+                expect(setEvents).not.toHaveBeenCalled();
+            });
+        });
+
         describe('content updated flag', () => {
             const leaf = (name: string, sha1: string) => new SyncTreeLeaf(name, '', `/${name}`, sha1, 1);
             const tree = (...leaves: SyncTreeLeaf[]) => SyncTreeBranch.root({}, Object.fromEntries(leaves.map(l => [l.name, l])));
@@ -148,6 +192,8 @@ describe(RepoBuildService.name, () => {
                     getServerInfo: jest.fn(() => Promise.resolve({...oldServerInfo, repositoryContentUpdated: true})),
                     setServerInfo: jest.fn((_serverInfo: A3sServerInfoDto) => Promise.resolve()),
                     getChangelogs: jest.fn(() => Promise.resolve(new Changelogs())),
+                    getEvents: jest.fn(() => Promise.resolve({list: []} as A3sEventsDto)),
+                    setEvents: jest.fn((_events: A3sEventsDto) => Promise.resolve()),
                     setChangelogs: jest.fn((_changelogs: A3sChangelogsDto) => Promise.resolve()),
                 };
                 const zsyncGenerationService = {update: jest.fn((_path: string, _changed: Set<string>) => Promise.resolve(new UpdateResult()))};
@@ -205,6 +251,8 @@ describe(RepoBuildService.name, () => {
                 getServerInfo: jest.fn(() => Promise.resolve({...oldServerInfo})),
                 setServerInfo: jest.fn(() => Promise.resolve()),
                 getChangelogs: jest.fn(() => Promise.resolve(new Changelogs())),
+                getEvents: jest.fn(() => Promise.resolve({list: []} as A3sEventsDto)),
+                setEvents: jest.fn((_events: A3sEventsDto) => Promise.resolve()),
                 setChangelogs: jest.fn(() => Promise.resolve()),
             };
 
@@ -254,6 +302,8 @@ describe(RepoBuildService.name, () => {
                 getServerInfo: jest.fn(() => Promise.resolve({...oldServerInfo})),
                 setServerInfo: jest.fn(() => Promise.resolve()),
                 getChangelogs: jest.fn(() => Promise.resolve(new Changelogs())),
+                getEvents: jest.fn(() => Promise.resolve({list: []} as A3sEventsDto)),
+                setEvents: jest.fn((_events: A3sEventsDto) => Promise.resolve()),
                 setChangelogs: jest.fn(() => Promise.resolve()),
             };
 

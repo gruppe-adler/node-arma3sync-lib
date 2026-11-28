@@ -169,6 +169,19 @@ describe(modDiff.name, () => {
             expect(result.deletedMods).toEqual(['@ace']);
         }, done, modDiff);
     });
+    it('finds addons without files in the trees', async () => {
+        // ex. a new mod whose addons folder is still empty
+        const empty = (name: string) => new SyncTreeBranch(name, '/' + name, true, {addons: new SyncTreeBranch('addons', `/${name}/addons`, false, {}, {})}, {});
+        const before = SyncTreeBranch.root({'@old': empty('@old'), '@kept': empty('@kept')}, {});
+        const after = SyncTreeBranch.root({'@new': empty('@new'), '@kept': empty('@kept')}, {});
+
+        const {mods} = await new SyncComparisonService().compare(before, after);
+
+        expect(mods.all.sort()).toEqual(['@kept', '@new', '@old']);
+        expect(mods.newMods).toEqual(['@new']);
+        expect(mods.deletedMods).toEqual(['@old']);
+        expect(mods.changedMods).toEqual([]);
+    });
     it('handles a file that moves to another addon without moving on disk', (done) => {
         // ex. /@group gained an addons folder, so /@group/@mod/x.file now belongs to @group instead of @mod
         runDiffTest([{

@@ -35,7 +35,7 @@ describe(zsyncmake.name, () => {
 
         expect(calls).toEqual([{
             file: 'zsyncmake',
-            args: ['-eu', 'http://foo/needs-update', '-o', '/var/lib/repo/needs-update.zsync', '/var/lib/repo/needs-update'],
+            args: ['-Z', '-eu', 'http://foo/needs-update', '-o', '/var/lib/repo/needs-update.zsync', '/var/lib/repo/needs-update'],
         }]);
     });
 
@@ -50,7 +50,7 @@ describe(zsyncmake.name, () => {
 
         await zsyncmakeWithExecFile(file, execFile);
 
-        expect(calls[0].args.slice(1)).toEqual([`http://foo${file}`, '-o', `/var/lib/repo${file}.zsync`, `/var/lib/repo${file}`]);
+        expect(calls[0].args.slice(2)).toEqual([`http://foo${file}`, '-o', `/var/lib/repo${file}.zsync`, `/var/lib/repo${file}`]);
     });
 
     it('does not use a shell, so special characters reach the process unchanged', async () => {
@@ -71,7 +71,7 @@ describe(zsyncmake.name, () => {
 
         const out = logger.warn.mock.calls.map(([msg]) => msg).find(msg => msg.startsWith('OUT '));
         expect(JSON.parse(out.slice('OUT '.length))).toEqual(
-            ['-eu', `http://foo${file}`, '-o', `/var/lib/repo${file}.zsync`, `/var/lib/repo${file}`]);
+            ['-Z', '-eu', `http://foo${file}`, '-o', `/var/lib/repo${file}.zsync`, `/var/lib/repo${file}`]);
     });
 });
 
@@ -87,7 +87,7 @@ describe(zsyncmake.name + ' details', () => {
 
         expect(execFile).toHaveBeenCalledWith(
             'zsyncmake',
-            ['-eu', 'http://foo/needs-update', '-o', '/var/lib/repo/needs-update.zsync', '/var/lib/repo/needs-update'],
+            ['-Z', '-eu', 'http://foo/needs-update', '-o', '/var/lib/repo/needs-update.zsync', '/var/lib/repo/needs-update'],
             expect.any(Function),
         );
     });

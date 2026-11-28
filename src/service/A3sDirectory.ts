@@ -8,11 +8,10 @@ import {randomBytes} from 'crypto';
 import {promisify} from 'util';
 import {gunzip, gzip} from 'zlib';
 import {A3sEventsDto} from '../model/A3sEventsDto';
-import {InputObjectStream} from 'java.io';
 import {serializeA3sEvents} from '../java/A3sEvents';
 import {serializeA3sSyncTreeDirectory} from '../java/A3sSyncTreeDirectory';
 import {GenericJObject} from '../java/serializer/interfaces';
-import {writeJavaObject} from '../java/serializer/stream';
+import {readJavaObject, writeJavaObject} from '../java/serializer/stream';
 import {Path} from '../util/aliases';
 import {serializeA3sServerInfo} from '../java/A3sServerInfo';
 import {A3sChangelogsDto} from '../model/A3sChangelogsDto';
@@ -95,7 +94,7 @@ export class A3sDirectory implements A3sAccess {
         const path = this.a3sDirectory + '/' + name;
         return promisify(readFile)(path)
             .then(rawFile => promisify(gunzip)(rawFile))
-            .then((unzippedBuffer: Buffer) => Promise.resolve(new InputObjectStream(unzippedBuffer, false).readObject()));
+            .then((unzippedBuffer: Buffer) => readJavaObject(unzippedBuffer) as object);
     }
 
     /**

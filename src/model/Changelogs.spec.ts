@@ -46,7 +46,7 @@ describe(Changelogs.name, () => {
         [[], true],
     ])('adds a changelog from a diff with changed mods %j, content updated: %j', (changedMods, contentUpdated) => {
         const changelogs = new Changelogs().addFromDiff(
-            new ModDiffResult(['@new', '@changed', '@kept'], ['@new'], changedMods, ['@deleted']),
+            new ModDiffResult(['@new', '@changed', '@kept', '@deleted'], ['@new'], changedMods, ['@deleted']),
             {revision: 2, buildDate, repositoryContentUpdated: contentUpdated} as any,
         );
 

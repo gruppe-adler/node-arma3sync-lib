@@ -7,7 +7,7 @@ import {SyncTreeLeaf} from '../../model/SyncTreeLeaf';
 export class ParallelSyncStream {
     private emitter = new EventEmitter();
     private locked = false;
-    constructor(private a: SyncTreeBranch, private b: SyncTreeBranch) {
+    constructor(public readonly a: SyncTreeBranch, public readonly b: SyncTreeBranch) {
     }
 
     public onLeaf(cb: (comparisonContext: ComparisonContext) => void) {

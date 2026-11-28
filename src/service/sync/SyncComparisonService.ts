@@ -80,6 +80,9 @@ export function modDiff(comparisonStream: ParallelSyncStream): Promise<ModDiffRe
     });
     return new Promise(resolve => {
         comparisonStream.onEnd(() => {
+            // addons without any files (ex. an empty addons folder) only show up in the trees
+            comparisonStream.a?.getAddonNames().forEach(addon => { aMods.add(addon); allMods.add(addon); });
+            comparisonStream.b?.getAddonNames().forEach(addon => { bMods.add(addon); allMods.add(addon); });
 
             resolve(new ModDiffResult(
                 Array.from(allMods),

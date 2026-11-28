@@ -50,6 +50,21 @@ describe(SyncTreeBranch.name, () => {
     })
 });
 
+describe('getAddonNames', () => {
+    const branch = (name: string, isAddon: boolean, branches: SyncTreeBranch[] = []) =>
+        new SyncTreeBranch(name, '/' + name, isAddon, Object.fromEntries(branches.map(b => [b.name, b])), {});
+
+    it('lists the outermost addon folders, like ArmA3Sync', () => {
+        const root = SyncTreeBranch.root({
+            '@ace': branch('@ace', true, [branch('optionals', true), branch('addons', false)]),
+            'group': branch('group', false, [branch('@cba', true), branch('empty', false)]),
+            'loose': branch('loose', false),
+        }, {});
+
+        expect(root.getAddonNames().sort()).toEqual(['@ace', '@cba']);
+    });
+});
+
 describe(SyncTreeBranch.fromSyncTreeRoot.name, () => {
     it('creates a nameless, non-addon root with branches and leaves', () => {
         const root = SyncTreeBranch.fromSyncTreeRoot({...exampleTree, name: 'racine', markAsAddon: false});

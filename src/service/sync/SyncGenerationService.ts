@@ -51,7 +51,8 @@ export class SyncGenerationService {
         }
 
         const dataDirectories = entries.filter(entry => entry.kind === 'directory' && !isExcludedDirectory(entry.name));
-        const isAddon = dataDirectories.find(dir => dir.name.toLowerCase() === 'addons') !== undefined;
+        // like ArmA3Sync: anything called "addons" makes this an addon folder, even a file
+        const isAddon = entries.some(entry => entry.name.toLowerCase() === 'addons');
         // like ArmA3Sync, files belong to the outermost addon folder: one nested inside another addon
         // (ex. @mod/optionals/addons) is still marked as addon, but is not an addon of its own
         addon = addon || (isAddon ? name : '');

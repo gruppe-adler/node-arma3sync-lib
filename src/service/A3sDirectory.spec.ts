@@ -216,6 +216,20 @@ describe(A3sDirectory.name + ' (writing to a fresh directory)', () => {
         expect((await directory.getEvents()).list[0].userconfigFolderNames).toEqual({});
     });
 
+    it('writes characters outside the BMP so that they read back unchanged', async () => {
+        const events: A3sEventsDto = {list: [{
+            name: 'Op 🎉',
+            description: 'é ü 🎉 \0 ' + '𝄞'.repeat(20000), // long enough for a TC_LONGSTRING
+            addonNames: {'@ünï cödé': true},
+            userconfigFolderNames: {},
+        }]};
+        const directory = new A3sDirectory(a3sPath);
+
+        await directory.setEvents(events);
+
+        expect(await directory.getEvents()).toEqual(events);
+    });
+
     it('leaves no temporary files behind', async () => {
         const directory = new A3sDirectory(a3sPath);
 
@@ -242,6 +256,16 @@ describe(A3sDirectory.name + ' (writing to a fresh directory)', () => {
         await directory.setSync(sync);
 
         expect(await directory.getSync()).toEqual(sync);
+    });
+});
+
+describe(A3sDirectory.name + ' with strings written by ArmA3Sync', () => {
+    it('reads characters outside the BMP (modified UTF-8)', async () => {
+        // written by ArmA3Sync 1.6.92's own classes (A3SFilesAccessor.write)
+        const events = await new A3sDirectory(__dirname + '/../../resources/test/a3s-java-unicode').getEvents();
+
+        expect(events.list[0].name).toBe('Op 🎉');
+        expect(events.list[0].description).toBe('é ü 🎉');
     });
 });
 
