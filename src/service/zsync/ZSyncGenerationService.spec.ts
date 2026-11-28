@@ -47,7 +47,7 @@ describe(ZSyncGenerationService.name, () => {
                 done();
             });
         });
-        it('fails when the command fails', (done) => {
+        it('fails when the command fails', async () => {
             let service = new ZSyncGenerationService(
                 'http://foo',
                 '/var/lib/foo',
@@ -56,13 +56,14 @@ describe(ZSyncGenerationService.name, () => {
                     return Promise.reject({stdout: ['aaaah'], stderr: []});
                 },
             );
-            service.writeSingle('/@mod/x.pbo').then(() => {
-                fail('bad!');
-                done();
-            }).catch((res) => {
-                expect(res.stdout.toString()).toEqual('aaaah');
-                done();
-            });
+            await expect(service.writeSingle('/@mod/x.pbo')).rejects.toEqual({stdout: ['aaaah'], stderr: []});
+        });
+        it('refuses paths that escape the repository', async () => {
+            const zsyncmake = jest.fn();
+            const service = new ZSyncGenerationService('http://foo', '/var/lib/foo', zsyncmake);
+
+            await expect(service.writeSingle('/@mod/../../etc/passwd')).rejects.toThrow('dont try to escape the repository');
+            expect(zsyncmake).not.toHaveBeenCalled();
         });
     });
     describe('clearAll', () => {
@@ -124,5 +125,26 @@ describe(ZSyncGenerationService.name, () => {
                 return argset[0].indexOf('.a3s') === -1;
             })).toBeTruthy();
         });
+    });
+});
+
+describe(UpdateResult.name, () => {
+    it('adds up counts', () => {
+        expect(new UpdateResult(1, 2, 3, 4).add(new UpdateResult(10, 20, 30, 40))).toEqual(new UpdateResult(11, 22, 33, 44));
+    });
+
+    it('compares counts', () => {
+        expect(new UpdateResult(1, 2, 3, 4).equals(new UpdateResult(1, 2, 3, 4))).toBe(true);
+        expect(new UpdateResult(1, 2, 3, 4).equals(new UpdateResult(1, 2, 3, 5))).toBe(false);
+        expect(UpdateResult.Created.equals(new UpdateResult(1, 0, 0, 0))).toBe(true);
+    });
+});
+
+describe(ZSyncGenerationService.name + ' with the filesystem root as repo path', () => {
+    it.each(['', '/'])('refuses to clear or update %j', async (repoPath) => {
+        const service = new ZSyncGenerationService('http://foo', repoPath, jest.fn());
+
+        await expect(service.clear('')).rejects.toThrow('repo path is filesystem root');
+        await expect(service.update()).rejects.toThrow('repo path is filesystem root');
     });
 });

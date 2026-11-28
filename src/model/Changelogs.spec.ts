@@ -1,0 +1,51 @@
+import {Changelogs} from './Changelogs';
+import {Changelog} from './Changelog';
+import {ModDiffResult} from '../service/sync/SyncComparisonService';
+
+const buildDate = new Date('2020-01-01');
+
+describe(Changelogs.name, () => {
+    it('creates changelogs from a dto', () => {
+        const changelogs = Changelogs.fromDto({list: [{
+            addons: ['@a'],
+            buildDate,
+            contentUpdated: false,
+            deletedAddons: [],
+            newAddons: ['@a'],
+            revision: 1,
+            updatedAddons: [],
+        }]});
+
+        expect(changelogs.list).toHaveLength(1);
+        expect(changelogs.list[0]).toBeInstanceOf(Changelog);
+        expect(changelogs.list[0].newAddons).toEqual(['@a']);
+    });
+
+    it('adds a changelog', () => {
+        const changelog = new Changelog();
+        const changelogs = new Changelogs();
+
+        expect(changelogs.add(changelog)).toBe(changelogs);
+        expect(changelogs.list).toEqual([changelog]);
+    });
+
+    it.each([
+        [['@changed'], true],
+        [[], false],
+    ])('adds a changelog from a diff with changed mods %j', (changedMods, contentUpdated) => {
+        const changelogs = new Changelogs().addFromDiff(
+            new ModDiffResult(['@new', '@changed', '@kept'], ['@new'], changedMods, ['@deleted']),
+            {revision: 2, buildDate} as any,
+        );
+
+        expect(changelogs.list[0]).toEqual(Object.assign(new Changelog(), {
+            addons: ['@new', '@changed', '@kept'],
+            buildDate,
+            contentUpdated,
+            deletedAddons: ['@deleted'],
+            newAddons: ['@new'],
+            revision: 2,
+            updatedAddons: changedMods,
+        }));
+    });
+});

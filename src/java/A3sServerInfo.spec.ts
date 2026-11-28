@@ -10,3 +10,13 @@ describe(serializeA3sServerInfo.name, () => {
         expect(serializeA3sServerInfo(exampleServerInfo)).toStrictEqual(exampleSerializedServerInfo);
     });
 });
+
+describe(serializeA3sServerInfo.name + ' with hidden folders', () => {
+    it('serializes hidden folder paths as a HashSet of strings', () => {
+        const serialized = serializeA3sServerInfo({...exampleServerInfo, hiddenFolderPaths: ['/@hidden', '/@secret']});
+        const hiddenFolderPaths = serialized.$.hiddenFolderPaths as {_$: unknown, $class: {name: string}};
+
+        expect(hiddenFolderPaths.$class.name).toBe('java.util.HashSet');
+        expect(hiddenFolderPaths._$).toEqual(['/@hidden', '/@secret']);
+    });
+});

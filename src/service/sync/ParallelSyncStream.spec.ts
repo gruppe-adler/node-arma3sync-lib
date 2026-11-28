@@ -83,3 +83,13 @@ describe(ParallelSyncStream, () => {
         stream.start();
     });
 });
+
+describe(ParallelSyncStream.name + ' once started', () => {
+    it('does not accept new subscribers', () => {
+        const stream = new ParallelSyncStream(emptyTree, emptyTree);
+        stream.start();
+
+        expect(() => stream.onLeaf(() => {})).toThrow('cannot subscribe to running stream');
+        expect(() => stream.onEnd(() => {})).toThrow('cannot subscribe to running stream');
+    });
+});
