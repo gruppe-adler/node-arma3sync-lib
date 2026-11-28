@@ -39,7 +39,7 @@ describe(ParallelSyncStream, () => {
     it('does not emit if given empty roots', (done) => {
         const stream = new ParallelSyncStream(emptyTree, emptyTree);
         let calls = 0;
-        stream.onLeaf((comparisonContext) => {
+        stream.onLeaf(() => {
             calls += 1;
         });
         stream.onEnd(() => {
@@ -63,6 +63,20 @@ describe(ParallelSyncStream, () => {
             expect(nodeCount).toHaveBeenCalledWith({
                 a: null,
                 b: broadTree.leaves['file.file'],
+            });
+            done();
+        });
+        stream.start();
+    });
+    it('emits each leaf once when both trees have it', (done) => {
+        const stream = new ParallelSyncStream(deepTree, deepTree);
+        const nodeCount = jest.fn();
+        stream.onLeaf(nodeCount);
+        stream.onEnd(() => {
+            expect(nodeCount).toHaveBeenCalledTimes(1);
+            expect(nodeCount).toHaveBeenCalledWith({
+                a: deepTree.branches['@ace'].leaves['file.file'],
+                b: deepTree.branches['@ace'].leaves['file.file'],
             });
             done();
         });

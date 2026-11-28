@@ -7,7 +7,7 @@ export interface A3sAutoconfigDto {
 
 export interface A3sRepositoryProtocolDto {
     connectionTimeOut: string
-    encryptionMode?: A3sEncryptionMode
+    encryptionMode?: A3sEncryptionMode | null
     protocolType: A3sProtocolType
     login: string
     password: string

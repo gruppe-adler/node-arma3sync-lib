@@ -211,7 +211,7 @@ describe(RepoBuildService.name, () => {
                 setRawSync: jest.fn(() => Promise.resolve()),
                 getServerInfo: jest.fn(() => Promise.resolve(oldServerInfo)),
                 setServerInfo: jest.fn(() => Promise.resolve()),
-                setAutoconfig: jest.fn((args) => Promise.resolve()),
+                setAutoconfig: jest.fn((_args) => Promise.resolve()),
                 setEvents: jest.fn(() => Promise.resolve()),
                 setChangelogs: jest.fn(() => Promise.resolve()),
             };
@@ -266,7 +266,7 @@ describe(RepoBuildService.name, () => {
                 setRawSync: jest.fn(() => Promise.resolve()),
                 getServerInfo: jest.fn(() => Promise.resolve(oldServerInfo)),
                 setServerInfo: jest.fn(() => Promise.resolve()),
-                setAutoconfig: jest.fn((args) => Promise.resolve()),
+                setAutoconfig: jest.fn((_args) => Promise.resolve()),
                 setEvents: jest.fn(() => Promise.resolve()),
                 setChangelogs: jest.fn(() => Promise.resolve()),
             };

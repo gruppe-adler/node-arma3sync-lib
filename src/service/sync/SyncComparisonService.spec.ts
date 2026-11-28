@@ -9,11 +9,12 @@ import {
 import {ComparisonContext} from './ComparisonContext';
 import {SyncTreeLeaf} from '../../model/SyncTreeLeaf';
 import {SyncTreeBranch} from '../../model/SyncTreeBranch';
+import {ParallelSyncStream} from './ParallelSyncStream';
 
 const emptyTree = SyncTreeBranch.root({}, {});
 
 describe(SyncComparisonService.name, () => {
-    let service;
+    let service: SyncComparisonService;
 
     beforeEach(() => {
         service = new SyncComparisonService();
@@ -27,8 +28,8 @@ describe(SyncComparisonService.name, () => {
         it('returns return value of modDiff and fileDiff', async () => {
             const modDiffResult = new ModDiffResult([], [], [], []);
             const fileDiffResult = new FileDiffResult([], [], []);
-            service.modDiff = jest.fn(() => modDiffResult);
-            service.fileDiff = jest.fn(() => fileDiffResult);
+            service.modDiff = jest.fn(() => Promise.resolve(modDiffResult));
+            service.fileDiff = jest.fn(() => Promise.resolve(fileDiffResult));
             const result = await service.compare(emptyTree, emptyTree);
             expect(result.files).toBe(fileDiffResult);
             expect(result.mods).toBe(modDiffResult);
@@ -40,10 +41,10 @@ async function runDiffTest<T>(
     comparisonContexts: ComparisonContext[],
     expectations: (result: T) => void,
     done: () => void,
-    diffFunction: (ComparisonContext) => Promise<T>
+    diffFunction: (stream: ParallelSyncStream) => Promise<T>
 ) {
-    let modDiffCb: (comparisonContext: ComparisonContext) => void;
-    let modDiffEnd: () => void;
+    let modDiffCb!: (comparisonContext: ComparisonContext) => void;
+    let modDiffEnd!: () => void;
     const stream = {
         onLeaf: jest.fn((cb: (comparisonContext: ComparisonContext) => void) => {
             modDiffCb = cb;

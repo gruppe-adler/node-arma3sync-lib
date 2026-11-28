@@ -9,7 +9,7 @@ export function createLimiter(concurrency: number): Limiter {
     }
     let active = 0;
     // queue with head index instead of shift(), which is O(n) on large arrays
-    let queue: Array<() => void> = [];
+    let queue: Array<(() => void) | undefined> = [];
     let head = 0;
 
     const next = () => {
@@ -17,7 +17,7 @@ export function createLimiter(concurrency: number): Limiter {
             return;
         }
         active++;
-        const run = queue[head];
+        const run = queue[head]!;
         queue[head++] = undefined;
         if (head === queue.length) {
             queue = [];

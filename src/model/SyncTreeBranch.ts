@@ -53,9 +53,10 @@ export class SyncTreeBranch {
 
     public toDto(): A3sSyncTreeDirectoryDto {
         return {
-            list: []
-                .concat(Object.values(this.branches).map(dir => dir.toDto()))
-                .concat(Object.values(this.leaves).map(leaf => leaf.toDto())),
+            list: [
+                ...Object.values(this.branches).map(dir => dir.toDto()),
+                ...Object.values(this.leaves).map(leaf => leaf.toDto()),
+            ],
             name: this.name || 'racine',
             markAsAddon: this.isAddon,
             deleted: false,

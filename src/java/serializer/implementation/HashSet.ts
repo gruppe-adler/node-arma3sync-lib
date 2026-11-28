@@ -1,6 +1,6 @@
 import {GenericJObject, NormalJObject} from '../interfaces';
 
-export const HashSet = function <T>(set: T[], valueCallback: (v) => GenericJObject): NormalJObject<any> {
+export const HashSet = function <T>(set: T[], valueCallback: (v: T) => GenericJObject | string): NormalJObject<any> {
     return {
         $: {},
         $class: {

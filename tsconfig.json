@@ -8,14 +8,13 @@
     "rootDir": "./src",
     "outDir": "./dist",
     "declaration": true,
+    // ts-jest transpiles per file; required for module node16 (ts-jest TS151002).
+    "isolatedModules": true,
 
     "strict": true,
-    // TODO: these strict checks still report errors; fix the code and remove the opt-outs.
-    "noImplicitAny": false,
-    "strictNullChecks": false,
-    "strictPropertyInitialization": false,
-    "useUnknownInCatchVariables": false,
 
+    "noUnusedLocals": true,
+    "noUnusedParameters": true,
     "noFallthroughCasesInSwitch": true,
     "noImplicitOverride": true,
     "forceConsistentCasingInFileNames": true,

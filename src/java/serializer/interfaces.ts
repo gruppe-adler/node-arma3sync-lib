@@ -1,5 +1,5 @@
 export interface Serializer<T> {
-    (dto: T, valueCallback: (v) => GenericJObject, threshold: number): GenericJObject
+    (dto: T, valueCallback: (v: any) => GenericJObject, threshold: number): GenericJObject
     (dto: T, serializedParent: GenericJObject): GenericJObject
     (dto: T): GenericJObject
 }
@@ -20,7 +20,7 @@ export interface IPrimitiveFieldDeclaration<T> {
 }
 
 export type IFieldDefinitions<T> = {
-    [P in keyof T]?: NormalJObject<T[P]>|boolean|string|number;
+    [P in keyof T]?: NormalJObject<T[P]>|boolean|string|number|null;
 }
 
 export type IFieldDeclaration<T> = IObjectFieldDeclaration<T>|IPrimitiveFieldDeclaration<T>

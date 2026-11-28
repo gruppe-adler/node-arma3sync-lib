@@ -22,7 +22,7 @@ const testAutoconfigJsonFile = __dirname + '/../../resources/test/autoconfig-des
 
 Error.stackTraceLimit = 50;
 
-function addParents(obj) {
+function addParents(obj: any) {
     obj.parent = null;
     Object.getOwnPropertyNames(obj).forEach(name => {
         if (obj[name] && typeof obj[name] === 'object') {
@@ -132,7 +132,7 @@ describe(A3sDirectory.name, () => {
     describe('setRawSync', () => {
         it('works', (done) => {
             const access = new A3sDirectory('/tmp');
-            access.setRawSync(getExampleSync()).then(result => {
+            access.setRawSync(getExampleSync()).then(() => {
                 // re-read to check
                 access.getRawSync().then((writtenSync) => {
                     stripCircularReferences(writtenSync);

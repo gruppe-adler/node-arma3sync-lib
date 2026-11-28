@@ -10,7 +10,7 @@ describe(zsyncmake.name, () => {
     it('creates good command line', async () => {
         let cmdLine = '';
 
-        await zsyncmakeWithExec('/needs-update', (cmd, callback) => {cmdLine = cmd; callback(null, {stdout: '', stderr: ''});});
+        await zsyncmakeWithExec('/needs-update', (cmd: string, callback: (err: Error | null, out: {stdout: string, stderr: string}) => void) => {cmdLine = cmd; callback(null, {stdout: '', stderr: ''});});
 
         expect(cmdLine).toBe("zsyncmake -eu 'http://foo/needs-update' -o '/var/lib/repo/needs-update.zsync' '/var/lib/repo/needs-update'");
     })

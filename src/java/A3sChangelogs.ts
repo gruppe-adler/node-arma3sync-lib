@@ -7,7 +7,7 @@ import {serializeA3sChangelog} from './A3sChangelog';
 export function serializeA3sChangelogs(changelogs: A3sChangelogsDto): NormalJObject<A3sChangelogsDto> {
     const jObject =  {
         $: {
-            list: null,
+            list: serializer.util.ArrayList(changelogs.list, changelog => serializeA3sChangelog(changelog)),
         },
         $class: {
             name: "fr.soe.a3s.domain.repository.Changelogs",
@@ -19,8 +19,6 @@ export function serializeA3sChangelogs(changelogs: A3sChangelogsDto): NormalJObj
             superClass: null,
         }
     };
-
-    jObject.$.list = serializer.util.ArrayList(changelogs.list, changelog => serializeA3sChangelog(changelog));
 
     return jObject;
 }

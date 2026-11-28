@@ -65,7 +65,7 @@ export class ZSyncGenerationService {
      * @param zsyncConcurrency max number of zsyncmake processes running at the same time
      */
     constructor(
-        private repoPublicURL: string, /* ex. http://gruppe-adler.de/arma3sync */
+        _repoPublicURL: string, /* unused, kept for constructor compatibility; ex. http://gruppe-adler.de/arma3sync */
         private repoPath: Path,  /* ex. /var/lib/arma3sync */
         private zsyncmake: (file: Path) => Promise<unknown> | void,
         zsyncConcurrency: number = cpus().length || 1,
