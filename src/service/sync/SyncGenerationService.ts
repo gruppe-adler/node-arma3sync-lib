@@ -52,7 +52,9 @@ export class SyncGenerationService {
 
         const dataDirectories = entries.filter(entry => entry.kind === 'directory' && entry.name !== '.a3s');
         const isAddon = dataDirectories.find(dir => dir.name.toLowerCase() === 'addons') !== undefined;
-        addon = isAddon ? name : addon;
+        // like ArmA3Sync, files belong to the outermost addon folder: one nested inside another addon
+        // (ex. @mod/optionals/addons) is still marked as addon, but is not an addon of its own
+        addon = addon || (isAddon ? name : '');
         const directoryDtos: { [p: string]: SyncTreeBranch } = toNameMap<SyncTreeBranch>(await Promise.all(
             dataDirectories.map((dir) => this.walk(`${currentPath}/${dir.name}`, addon))
         ));

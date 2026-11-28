@@ -149,12 +149,14 @@ describe(modDiff.name, () => {
         }, done, modDiff);
     });
     it('properly handles addition of addons folder', (done) => {
+        // the folder was no addon before, so it is a new one (like ArmA3Sync's changelog says)
         runDiffTest([{
             a: new SyncTreeLeaf('x.file', '', '/@ace/x.file', 'something', 42),
             b: new SyncTreeLeaf('x.file', '@ace', '/@ace/x.file', 'something', 42),
         }], (result: ModDiffResult) => {
             expect(result.changedMods).toEqual([]);
-            expect(result.newMods).toEqual([]);
+            expect(result.newMods).toEqual(['@ace']);
+            expect(result.deletedMods).toEqual([]);
         }, done, modDiff);
     });
     it('properly handles removal of addons folder', (done) => {
@@ -164,6 +166,22 @@ describe(modDiff.name, () => {
         }], (result: ModDiffResult) => {
             expect(result.changedMods).toEqual([]);
             expect(result.newMods).toEqual([]);
+            expect(result.deletedMods).toEqual(['@ace']);
+        }, done, modDiff);
+    });
+    it('handles a file that moves to another addon without moving on disk', (done) => {
+        // ex. /@group gained an addons folder, so /@group/@mod/x.file now belongs to @group instead of @mod
+        runDiffTest([{
+            a: new SyncTreeLeaf('x.file', '@mod', '/@group/@mod/x.file', 'something', 42),
+            b: new SyncTreeLeaf('x.file', '@group', '/@group/@mod/x.file', 'something', 42),
+        }, {
+            a: new SyncTreeLeaf('y.file', '@group', '/@group/y.file', 'something', 42),
+            b: new SyncTreeLeaf('y.file', '@group', '/@group/y.file', 'something', 42),
+        }], (result: ModDiffResult) => {
+            expect(result.all.sort()).toEqual(['@group', '@mod']);
+            expect(result.changedMods).toEqual(['@group']);
+            expect(result.newMods).toEqual([]);
+            expect(result.deletedMods).toEqual(['@mod']);
         }, done, modDiff);
     });
     it('properly aggregates over lots of comparisons', (done) => {
@@ -269,15 +287,6 @@ describe('diff consistency checks', () => {
         diffFunction({onLeaf: (cb: typeof leafCb) => { leafCb = cb; }, onEnd: () => {}} as unknown as ParallelSyncStream);
         return leafCb;
     }
-
-    it('modDiff throws when the same file belongs to different addons', () => {
-        const leafCb = captureLeafCallback(modDiff);
-
-        expect(() => leafCb({
-            a: new SyncTreeLeaf('file', '@a', '/@a/file', 'hash', 1),
-            b: new SyncTreeLeaf('file', '@b', '/@a/file', 'hash', 1),
-        })).toThrow('both files should belong to the same addon');
-    });
 
     it('fileDiff throws when neither side has the file', () => {
         const leafCb = captureLeafCallback(fileDiff);

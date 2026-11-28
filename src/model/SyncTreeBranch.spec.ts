@@ -39,8 +39,13 @@ describe(SyncTreeBranch.name, () => {
             expect(branch.branches['addons'].path).toBe('/path/foo/addons');
         });
         it('passes on its own name as addon, if marked as addon', () => {
-            const branch = SyncTreeBranch.fromSyncTreeDirectoryDto(exampleTree, '/path', 'blub');
+            const branch = SyncTreeBranch.fromSyncTreeDirectoryDto(exampleTree, '/path', '');
             expect(branch.leaves['bar'].addon).toBe('foo');
+        });
+        it('keeps the outer addon inside an addon, like ArmA3Sync', () => {
+            const branch = SyncTreeBranch.fromSyncTreeDirectoryDto(exampleTree, '/path', 'blub');
+            expect(branch.isAddon).toBe(true);
+            expect(branch.leaves['bar'].addon).toBe('blub');
         });
     })
 });

@@ -19,7 +19,8 @@ export class SyncTreeBranch {
     }
 
     public static fromSyncTreeDirectoryDto(dto: A3sSyncTreeDirectoryDto, parentPath: Path, addon: string): SyncTreeBranch {
-        if (dto.markAsAddon) {
+        // outermost addon folder wins, see SyncGenerationService
+        if (dto.markAsAddon && !addon) {
             addon = dto.name;
         }
         const path = parentPath + '/' + dto.name;

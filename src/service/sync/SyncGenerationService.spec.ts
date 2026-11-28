@@ -1,6 +1,8 @@
 import {SyncGenerationService} from './SyncGenerationService';
-import {readFileSync, unlinkSync, symlinkSync} from 'fs';
-import {resolve} from 'path';
+import {mkdirSync, mkdtempSync, readFileSync, unlinkSync, symlinkSync, writeFileSync} from 'fs';
+import {tmpdir} from 'os';
+import {dirname, join, resolve} from 'path';
+import {SyncComparisonService} from './SyncComparisonService';
 import {SyncTreeBranch} from '../../model/SyncTreeBranch';
 import {getLogger, setLogger} from '../../config';
 
@@ -111,6 +113,48 @@ describe(SyncGenerationService.name, () => {
 
             expect(sync.branches['@doesNotExist']).toBeFalsy();
         });
+    });
+});
+
+describe(SyncGenerationService.name + ' with an addon folder inside an addon', () => {
+    let repo: string;
+    beforeEach(() => {
+        repo = mkdtempSync(join(tmpdir(), 'a3s-nested-'));
+        for (const file of ['@modC/addons/c.pbo', '@modC/optionals/o.pbo']) {
+            mkdirSync(dirname(join(repo, file)), {recursive: true});
+            writeFileSync(join(repo, file), file);
+        }
+    });
+
+    it('assigns files to the outermost addon, like ArmA3Sync', async () => {
+        mkdirSync(join(repo, '@modC/optionals/addons'));
+
+        const sync = await new SyncGenerationService(repo).generateSync();
+        const optionals = sync.branches['@modC'].branches['optionals'];
+
+        expect(optionals.isAddon).toBe(true);
+        expect(optionals.leaves['o.pbo'].addon).toBe('@modC');
+    });
+
+    it('reads its own sync back with the same addons', async () => {
+        mkdirSync(join(repo, '@modC/optionals/addons'));
+
+        const sync = await new SyncGenerationService(repo).generateSync();
+
+        expect(SyncTreeBranch.fromSyncTreeRoot(sync.toDto())).toEqual(sync);
+    });
+
+    it('can be compared with the sync from before the nested addon folder appeared', async () => {
+        const service = new SyncGenerationService(repo);
+        const before = await service.generateSync();
+        mkdirSync(join(repo, '@modC/optionals/addons'));
+        const after = await service.generateSync();
+
+        const diff = await new SyncComparisonService().compare(before, after);
+
+        expect(diff.mods.all).toEqual(['@modC']);
+        expect(diff.mods.newMods).toEqual([]);
+        expect(diff.mods.deletedMods).toEqual([]);
     });
 });
 
