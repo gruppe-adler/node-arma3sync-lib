@@ -45,3 +45,14 @@ Currently uses [config](https://www.npmjs.com/package/config) and expects this c
   }
 }
 ```
+
+## Releasing
+
+1. Bump the version: `npm version <major|minor|patch> --no-git-tag-version`, commit and merge it to `master`.
+2. Tag the merge commit with the version and push the tag: `git tag 2.0.0 && git push origin 2.0.0`
+   (a `v` prefix works too).
+
+The [release workflow](.github/workflows/release.yml) then builds and tests the package, publishes it to npm
+(prereleases such as `2.1.0-beta.1` under the `next` dist-tag) and creates a GitHub release with notes generated
+from the commit messages by [git-cliff](https://git-cliff.org) ([cliff.toml](cliff.toml)). Commits following
+[Conventional Commits](https://www.conventionalcommits.org) (`feat:`, `fix:`, ...) are grouped by type.

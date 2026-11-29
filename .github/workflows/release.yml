@@ -1,0 +1,167 @@
+name: Release
+
+# Pushing a version tag (e.g. `2.0.0`, `v2.0.0` or `2.1.0-beta.1`) builds and tests the
+# package, publishes it to npm and creates a GitHub release with generated release notes.
+# Pull requests that touch the release setup run everything except the publishing (dry run).
+
+on:
+  push:
+    tags:
+      - '[0-9]+.[0-9]+.[0-9]+*'
+      - 'v[0-9]+.[0-9]+.[0-9]+*'
+  pull_request:
+    branches:
+      - master
+    paths:
+      - .github/workflows/release.yml
+      - cliff.toml
+      - package.json
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+permissions: {}
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pull-requests: read # git-cliff looks up the PR and author of each commit
+
+    outputs:
+      name: ${{ steps.version.outputs.name }}
+      version: ${{ steps.version.outputs.version }}
+      prerelease: ${{ steps.version.outputs.prerelease }}
+      tarball: ${{ steps.pack.outputs.tarball }}
+
+    steps:
+    # for the zsyncmake integration test
+    - name: Install zsync
+      run: sudo apt-get update && sudo apt-get install -y zsync
+    - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      with:
+        fetch-depth: 0 # the release notes need the history and the previous tags
+        persist-credentials: false
+    - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+      with:
+        node-version: 24
+
+    - name: Determine version
+      id: version
+      env:
+        EVENT: ${{ github.event_name }}
+        TAG: ${{ github.ref_name }}
+      run: |
+        name=$(node -p "require('./package.json').name")
+        version=$(node -p "require('./package.json').version")
+        if [ "$EVENT" = push ] && [ "${TAG#v}" != "$version" ]; then
+          echo "::error::Tag $TAG does not match the version in package.json ($version). Bump the version before tagging."
+          exit 1
+        fi
+        case "$version" in
+          *-*) prerelease=true ;;
+          *) prerelease=false ;;
+        esac
+        {
+          echo "name=$name"
+          echo "version=$version"
+          echo "prerelease=$prerelease"
+        } >> "$GITHUB_OUTPUT"
+
+    - name: Install dependencies
+      run: npm ci
+    - name: Build and test
+      run: npm run build
+      env:
+        CI: true
+    - name: Smoke test built package
+      run: npm run test:dist
+
+    - name: Pack
+      id: pack
+      run: |
+        tarball=$(npm pack --json | node -e "process.stdout.write(JSON.parse(require('fs').readFileSync(0, 'utf8'))[0].filename)")
+        echo "tarball=$tarball" >> "$GITHUB_OUTPUT"
+        tar -tzf "$tarball"
+
+    - name: Generate release notes
+      env:
+        EVENT: ${{ github.event_name }}
+        GITHUB_TOKEN: ${{ github.token }}
+      run: |
+        if [ "$EVENT" = push ]; then
+          range=(--current)
+        else
+          # dry run: preview the notes for the commits since the last tag
+          range=(--unreleased)
+        fi
+        npx --yes git-cliff@2.14.2 "${range[@]}" --strip all --output RELEASE_NOTES.md
+        cat RELEASE_NOTES.md >> "$GITHUB_STEP_SUMMARY"
+
+    - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+      with:
+        name: release
+        path: |
+          ${{ steps.pack.outputs.tarball }}
+          RELEASE_NOTES.md
+        if-no-files-found: error
+
+  # Kept separate from the build so that no dependency code runs with write access.
+  publish:
+    needs: build
+    if: github.event_name == 'push'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write # create the GitHub release
+      id-token: write # npm trusted publishing and provenance
+
+    steps:
+    - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+      with:
+        name: release
+    - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+      with:
+        node-version: 24
+        registry-url: https://registry.npmjs.org
+
+    - name: Publish to npm
+      env:
+        NAME: ${{ needs.build.outputs.name }}
+        VERSION: ${{ needs.build.outputs.version }}
+        PRERELEASE: ${{ needs.build.outputs.prerelease }}
+        TARBALL: ${{ needs.build.outputs.tarball }}
+      run: |
+        # trusted publishing needs npm 11.5.1 or newer
+        if ! node -e "const [a, b, c] = process.argv[1].split('.').map(Number); process.exit(a > 11 || (a === 11 && (b > 5 || (b === 5 && c >= 1))) ? 0 : 1)" "$(npm --version)"; then
+          echo "::error::npm $(npm --version) is too old for trusted publishing (needs 11.5.1+)"
+          exit 1
+        fi
+        # makes re-running the workflow safe, e.g. if creating the GitHub release failed
+        if [ -n "$(npm view "$NAME@$VERSION" version 2>/dev/null)" ]; then
+          echo "::notice::$NAME@$VERSION is already on npm, skipping"
+          exit 0
+        fi
+        if [ "$PRERELEASE" = true ]; then
+          dist_tag=next
+        else
+          dist_tag=latest
+        fi
+        npm publish "./$TARBALL" --provenance --access public --tag "$dist_tag"
+
+    - name: Create GitHub release
+      env:
+        GH_TOKEN: ${{ github.token }}
+        GH_REPO: ${{ github.repository }}
+        TAG: ${{ github.ref_name }}
+        PRERELEASE: ${{ needs.build.outputs.prerelease }}
+        TARBALL: ${{ needs.build.outputs.tarball }}
+      run: |
+        if gh release view "$TAG" > /dev/null 2>&1; then
+          gh release edit "$TAG" --notes-file RELEASE_NOTES.md --prerelease="$PRERELEASE"
+          gh release upload "$TAG" "$TARBALL" --clobber
+        else
+          gh release create "$TAG" "$TARBALL" --verify-tag --title "$TAG" \
+            --notes-file RELEASE_NOTES.md --prerelease="$PRERELEASE"
+        fi
