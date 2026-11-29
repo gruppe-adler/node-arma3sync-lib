@@ -113,6 +113,9 @@ jobs:
     needs: build
     if: github.event_name == 'push'
     runs-on: ubuntu-latest
+    # must match the environment of the trusted publisher on npmjs.com; its deployment rules in the
+    # repository settings limit publishing to version tags
+    environment: npm
     permissions:
       contents: write # create the GitHub release
       id-token: write # npm trusted publishing and provenance
