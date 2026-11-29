@@ -1,7 +1,7 @@
 import {mkdirSync, mkdtempSync, symlinkSync, writeFileSync} from 'fs';
 import {tmpdir} from 'os';
 import {join} from 'path';
-import {escapesRepository, listDirectory} from './fs';
+import {enterDirectory, escapesRepository, listDirectory} from './fs';
 
 describe(listDirectory.name, () => {
     it('resolves symlinks to what they point at', async () => {
@@ -40,5 +40,24 @@ describe(escapesRepository.name, () => {
         ['/@mod/addons/x.pbo', false],
     ])('%j: %j', (path, expected) => {
         expect(escapesRepository(path)).toBe(expected);
+    });
+});
+
+describe(enterDirectory.name, () => {
+    it('detects a symlink to an ancestor, but allows two links to the same folder', async () => {
+        const dir = mkdtempSync(join(tmpdir(), 'a3s-loop-'));
+        mkdirSync(`${dir}/@a/addons`, {recursive: true});
+        mkdirSync(`${dir}/shared`);
+        symlinkSync(dir, `${dir}/@a/loop`, 'junction');
+        symlinkSync(`${dir}/shared`, `${dir}/@a/one`, 'junction');
+        symlinkSync(`${dir}/shared`, `${dir}/@a/two`, 'junction');
+
+        const root = (await enterDirectory(dir, new Set()))!;
+        const a = (await enterDirectory(`${dir}/@a`, root))!;
+
+        expect(a.size).toBe(2);
+        expect(await enterDirectory(`${dir}/@a/loop`, a)).toBeNull();
+        expect(await enterDirectory(`${dir}/@a/one`, a)).not.toBeNull();
+        expect(await enterDirectory(`${dir}/@a/two`, a)).not.toBeNull();
     });
 });

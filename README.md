@@ -12,6 +12,19 @@ a3s.getEvents().then(events => { /*pure awesome*/});
 
 ```
 
+## Building a repository
+
+```ts
+import {repoBuildService} from 'arma3sync-lib';
+
+await repoBuildService.update(); // after every change to the mods
+```
+
+Like ArmA3Sync's "Build": the first build of a folder without `.a3s` files is revision 1, later builds continue from
+`.a3s/serverinfo` (also in repositories built by ArmA3Sync), and `.a3s/autoconfig` is rewritten from `publicURL` and
+`repoName` every time. Favorite servers, login, timeouts and SSL validation in an existing autoconfig are kept.
+`initializeRepository()` is no longer needed; it only writes the autoconfig.
+
 ## Requirements
 
 Building a repository (`RepoBuildService`, `ZSyncGenerationService`) runs `zsyncmake`, so it has to be on the `PATH`

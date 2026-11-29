@@ -2,7 +2,7 @@ import {Path} from '../../util/aliases';
 import {stat, unlink} from 'fs/promises';
 import {cpus} from 'os';
 import {createLimiter, Limiter} from '../../util/limit';
-import {escapesRepository, isExcludedDirectory, isExcludedFile, listDirectory} from '../../util/fs';
+import {enterDirectory, escapesRepository, isExcludedDirectory, isExcludedFile, listDirectory} from '../../util/fs';
 
 function sum(numbers: number[]): number {
     return numbers.reduce((a, b) => a + b, 0)
@@ -101,11 +101,19 @@ export class ZSyncGenerationService {
         if (!this.repoPath || this.repoPath === '/') {
             throw new Error('repo path is filesystem root. this should not be.');
         }
+        return this.clearTree(path, new Set());
+    }
+
+    private async clearTree(path: Path, ancestors: ReadonlySet<string>): Promise<number> {
+        const inside = await enterDirectory(this.repoPath + path, ancestors);
+        if (!inside) {
+            return 0; // symlink loop
+        }
         const entries = await listDirectory(this.repoPath + path);
         const zsyncs: string[] = entries.filter(entry => entry.kind === 'file' && entry.name.endsWith('.zsync')).map(entry => entry.name);
         const subdirs: string[] = entries.filter(entry => entry.kind === 'directory').map(entry => entry.name);
         const recursingPromises: number[] = await Promise.all(subdirs.map(subdir => {
-            return this.clear(`${path}/${subdir}`);
+            return this.clearTree(`${path}/${subdir}`, inside);
         }));
         await Promise.all(zsyncs.map(zsync => {
             return this.deleteZsync(path, zsync);
@@ -135,7 +143,14 @@ export class ZSyncGenerationService {
         if (!this.repoPath || this.repoPath === '/') {
             throw new Error('repo path is filesystem root. this should not be.');
         }
+        return this.updateTree(relativePath, changedFiles, new Set());
+    }
 
+    private async updateTree(relativePath: Path, changedFiles: ReadonlySet<Path>, ancestors: ReadonlySet<string>): Promise<UpdateResult> {
+        const inside = await enterDirectory(this.repoPath + relativePath, ancestors);
+        if (!inside) {
+            return new UpdateResult(); // symlink loop, skipped like in SyncGenerationService
+        }
         const entries = await listDirectory(this.repoPath + relativePath);
         const subdirs = entries
             .filter(entry => entry.kind === 'directory' && !isExcludedDirectory(entry.name))
@@ -144,7 +159,7 @@ export class ZSyncGenerationService {
             .filter(entry => entry.kind === 'file')
             .map(entry => entry.name);
 
-        const subdirResults = await Promise.all(subdirs.map(subdir => this.update(`${relativePath}/${subdir}`, changedFiles)));
+        const subdirResults = await Promise.all(subdirs.map(subdir => this.updateTree(`${relativePath}/${subdir}`, changedFiles, inside)));
 
         return UpdateResult.sum(subdirResults).add(await this.updateSingleDirectory(relativePath, files, changedFiles));
     }

@@ -1,4 +1,4 @@
-import {readdir, stat} from 'fs/promises';
+import {readdir, realpath, stat} from 'fs/promises';
 import {Path} from './aliases';
 
 export type EntryKind = 'directory' | 'file' | 'other';
@@ -37,6 +37,21 @@ export async function listDirectory(path: Path): Promise<DirectoryEntry[]> {
         }
         return {name: entry.name, kind: 'other'};
     }));
+}
+
+/**
+ * For walking a directory tree that follows symlinks: returns the real paths of `path` and its ancestors, or null
+ * if `path` is one of its own ancestors (a symlink loop, ex. `@mod/link -> ..`). Following such a loop would
+ * repeat the tree until the OS gives up (ELOOP, ~40 levels). Two links to the same folder side by side are fine.
+ *
+ * @param ancestors result of this function for the parent directory; empty for the root
+ */
+export async function enterDirectory(path: Path, ancestors: ReadonlySet<string>): Promise<ReadonlySet<string> | null> {
+    const real = await realpath(path);
+    if (ancestors.has(real)) {
+        return null;
+    }
+    return new Set([...ancestors, real]);
 }
 
 /**
