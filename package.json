@@ -20,6 +20,14 @@
   "keywords": [],
   "author": "",
   "license": "ISC",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/gruppe-adler/node-arma3sync-lib.git"
+  },
+  "homepage": "https://github.com/gruppe-adler/node-arma3sync-lib#readme",
+  "bugs": {
+    "url": "https://github.com/gruppe-adler/node-arma3sync-lib/issues"
+  },
   "devDependencies": {
     "@types/jest": "^30.0.0",
     "jest": "^30.5.2",

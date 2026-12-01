@@ -1,0 +1,63 @@
+# git-cliff configuration (https://git-cliff.org), used by .github/workflows/release.yml
+# to write the GitHub release notes. Preview the next release locally with:
+#   npx git-cliff@2 --unreleased
+# (set GITHUB_TOKEN to also resolve PR numbers, authors and first-time contributors)
+
+[remote.github]
+owner = "gruppe-adler"
+repo = "node-arma3sync-lib"
+
+[changelog]
+header = ""
+body = """
+{%- macro remote_url() -%}
+  https://github.com/{{ remote.github.owner }}/{{ remote.github.repo }}
+{%- endmacro -%}
+{% for group, commits in commits | group_by(attribute="group") %}
+### {{ group | striptags | trim | upper_first }}
+{% for commit in commits %}
+- {% if commit.scope %}**{{ commit.scope }}:** {% endif %}\
+  {% if commit.breaking %}[**breaking**] {% endif %}\
+  {{ commit.message | split(pat="\n") | first | upper_first | trim }}\
+  {% if commit.remote.username %} by @{{ commit.remote.username }}{% endif %}\
+  {#- PRs are merged with merge commits, which git-cliff only links to the merge commit itself,
+      so link the commit rather than a (missing or wrong) PR number -#}
+  {{ " " }}([{{ commit.id | truncate(length=7, end="") }}]({{ self::remote_url() }}/commit/{{ commit.id }}))
+{%- endfor %}
+{% endfor %}
+{%- if github.contributors | filter(attribute="is_first_time", value=true) | length != 0 %}
+### New contributors
+{% for contributor in github.contributors | filter(attribute="is_first_time", value=true) %}
+- @{{ contributor.username }} made their first contribution
+{%- endfor %}
+{% endif %}
+{% if version and previous.version %}
+**Full changelog:** [{{ previous.version }}...{{ version }}]({{ self::remote_url() }}/compare/{{ previous.version }}...{{ version }})
+{% endif %}
+"""
+trim = true
+footer = ""
+
+[git]
+conventional_commits = true
+# keep commits that don't follow Conventional Commits; they land in "Other"
+filter_unconventional = false
+split_commits = false
+protect_breaking_commits = true
+filter_commits = false
+tag_pattern = "^v?[0-9]+\\.[0-9]+\\.[0-9]+"
+topo_order = false
+sort_commits = "oldest"
+commit_parsers = [
+  { message = "^Merge ", skip = true },
+  { message = "^[Vv]ersion bump", skip = true },
+  { message = "^chore\\(release\\)", skip = true },
+  { message = "^(chore|build)\\(deps", group = "<!-- 5 -->Dependencies" },
+  { message = "^feat", group = "<!-- 0 -->Features" },
+  { message = "^fix", group = "<!-- 1 -->Bug fixes" },
+  { message = "^perf", group = "<!-- 2 -->Performance" },
+  { message = "^refactor", group = "<!-- 3 -->Refactoring" },
+  { message = "^docs", group = "<!-- 4 -->Documentation" },
+  { message = "^(test|ci|build|chore|style)", group = "<!-- 6 -->Maintenance" },
+  { message = ".*", group = "<!-- 7 -->Other" },
+]

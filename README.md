@@ -27,8 +27,15 @@ Like ArmA3Sync's "Build": the first build of a folder without `.a3s` files is re
 
 ## Installing from GitHub
 
-`dist/` is not in the repository, `npm install github:gruppe-adler/node-arma3sync-lib#<tag>` builds it with the
-`prepare` script (TypeScript only, without running the tests).
+Every [release](https://github.com/gruppe-adler/node-arma3sync-lib/releases) has the built package attached:
+
+```
+npm install https://github.com/gruppe-adler/node-arma3sync-lib/releases/download/<tag>/arma3sync-lib-<version>.tgz
+```
+
+Installing from the repository works too. `dist/` is not in the repository, so
+`npm install github:gruppe-adler/node-arma3sync-lib#<tag>` builds it with the `prepare` script (TypeScript only,
+without running the tests).
 
 ## Requirements
 
@@ -50,3 +57,18 @@ Currently uses [config](https://www.npmjs.com/package/config) and expects this c
   }
 }
 ```
+
+## Releasing
+
+1. Bump the version: `npm version <major|minor|patch> --no-git-tag-version`, commit and merge it to `master`.
+2. Tag the merge commit with the version and push the tag: `git tag 2.0.0 && git push origin 2.0.0`
+   (a `v` prefix works too).
+
+The [release workflow](.github/workflows/release.yml) then builds and tests the package and creates a GitHub
+release with the packed package and notes generated from the commit messages by [git-cliff](https://git-cliff.org)
+([cliff.toml](cliff.toml)). Commits following [Conventional Commits](https://www.conventionalcommits.org)
+(`feat:`, `fix:`, ...) are grouped by type. Tags with a suffix such as `2.1.0-beta.1` become prereleases.
+
+Publishing to npm is off. To turn it on, add a trusted publisher for this repository on npmjs.com (workflow
+`release.yml`, environment `npm`) and set the repository variable `NPM_PUBLISH` to `true`. Prereleases are then
+published under the `next` dist-tag.
