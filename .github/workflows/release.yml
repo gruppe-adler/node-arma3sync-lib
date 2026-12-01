@@ -186,8 +186,10 @@ jobs:
           echo '```'
         } >> RELEASE_NOTES.md
         if gh release view "$TAG" > /dev/null 2>&1; then
-          gh release edit "$TAG" --notes-file RELEASE_NOTES.md --prerelease="$PRERELEASE"
+          # a re-run, or a draft created by hand: update it, attach the package, then publish it
           gh release upload "$TAG" "$TARBALL" --clobber
+          gh release edit "$TAG" --title "$TAG" --notes-file RELEASE_NOTES.md \
+            --prerelease="$PRERELEASE" --draft=false
         else
           gh release create "$TAG" "$TARBALL" --verify-tag --title "$TAG" \
             --notes-file RELEASE_NOTES.md --prerelease="$PRERELEASE"
