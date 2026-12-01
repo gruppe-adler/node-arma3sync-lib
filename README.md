@@ -25,6 +25,11 @@ Like ArmA3Sync's "Build": the first build of a folder without `.a3s` files is re
 `repoName` every time. Favorite servers, login, timeouts and SSL validation in an existing autoconfig are kept.
 `initializeRepository()` is no longer needed; it only writes the autoconfig.
 
+## Installing from GitHub
+
+`dist/` is not in the repository, `npm install github:gruppe-adler/node-arma3sync-lib#<tag>` builds it with the
+`prepare` script (TypeScript only, without running the tests).
+
 ## Requirements
 
 Building a repository (`RepoBuildService`, `ZSyncGenerationService`) runs `zsyncmake`, so it has to be on the `PATH`
