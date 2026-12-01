@@ -1,7 +1,8 @@
 name: Release
 
 # Pushing a version tag (e.g. `2.0.0`, `v2.0.0` or `2.1.0-beta.1`) builds and tests the
-# package, publishes it to npm and creates a GitHub release with generated release notes.
+# package and creates a GitHub release with generated release notes and the packed package.
+# Publishing to npm is off unless the repository variable NPM_PUBLISH is "true".
 # Pull requests that touch the release setup run everything except the publishing (dry run).
 
 on:
@@ -108,16 +109,18 @@ jobs:
           RELEASE_NOTES.md
         if-no-files-found: error
 
-  # Kept separate from the build so that no dependency code runs with write access.
-  publish:
+  # The publishing jobs are kept separate from the build so that no dependency code runs with write access.
+
+  # Off unless the repository variable NPM_PUBLISH is "true". Publishing needs a trusted publisher on
+  # npmjs.com (repository gruppe-adler/node-arma3sync-lib, workflow release.yml, environment npm).
+  npm:
     needs: build
-    if: github.event_name == 'push'
+    if: github.event_name == 'push' && vars.NPM_PUBLISH == 'true'
     runs-on: ubuntu-latest
     # must match the environment of the trusted publisher on npmjs.com; its deployment rules in the
     # repository settings limit publishing to version tags
     environment: npm
     permissions:
-      contents: write # create the GitHub release
       id-token: write # npm trusted publishing and provenance
 
     steps:
@@ -153,6 +156,19 @@ jobs:
         fi
         npm publish "./$TARBALL" --provenance --access public --tag "$dist_tag"
 
+  github-release:
+    needs: [build, npm]
+    # runs when the npm job succeeded or was skipped, not when it failed
+    if: github.event_name == 'push' && !cancelled() && !failure()
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write # create the GitHub release
+
+    steps:
+    - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+      with:
+        name: release
+
     - name: Create GitHub release
       env:
         GH_TOKEN: ${{ github.token }}
@@ -161,6 +177,14 @@ jobs:
         PRERELEASE: ${{ needs.build.outputs.prerelease }}
         TARBALL: ${{ needs.build.outputs.tarball }}
       run: |
+        {
+          echo
+          echo "### Install"
+          echo
+          echo '```'
+          echo "npm install https://github.com/$GH_REPO/releases/download/$TAG/$TARBALL"
+          echo '```'
+        } >> RELEASE_NOTES.md
         if gh release view "$TAG" > /dev/null 2>&1; then
           gh release edit "$TAG" --notes-file RELEASE_NOTES.md --prerelease="$PRERELEASE"
           gh release upload "$TAG" "$TARBALL" --clobber
